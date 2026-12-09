@@ -424,3 +424,11 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Local report card and student data
+*.reportcard
+*.reportcard.*.tmp
+*.xlsx
+*.xlsm
+*.xls
+*.pdf
