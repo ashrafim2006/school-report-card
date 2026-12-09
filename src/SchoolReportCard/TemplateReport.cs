@@ -22,6 +22,13 @@ internal static class TemplateReport
     internal static BuiltInTemplate FindTemplate(string? id) =>
         Templates.FirstOrDefault(template => template.Id == id) ?? Templates[0];
 
+    internal static IReadOnlyList<string> FontFamilies { get; } = Fonts.SystemFontFamilies
+        .Select(font => font.Source).Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+
+    internal static string ResolveFont(string? requested) =>
+        FontFamilies.FirstOrDefault(name => string.Equals(name, requested, StringComparison.OrdinalIgnoreCase)) ?? "Tahoma";
+
     public static Stream OpenAsset(string name) => typeof(TemplateReport).Assembly
         .GetManifestResourceStream($"SchoolReportCard.{name}") ?? throw new InvalidDataException(name);
 
@@ -30,6 +37,11 @@ internal static class TemplateReport
         using var asset = OpenAsset(FindTemplate(project.TemplateId).AssetName);
         using var template = PdfReader.Open(asset, PdfDocumentOpenMode.Import);
         using var output = new PdfDocument();
+        var font = new FontFamily(ResolveFont(project.ReportFontFamily));
+        var regularFont = new Typeface(font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        var boldFont = new Typeface(font, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+        var finalFont = project.BoldFinalGrades ? boldFont : regularFont;
+        var resultFont = project.BoldStudentResults ? boldFont : regularFont;
         foreach (var group in project.Grades.GroupBy(row => (row.Sheet, row.SourceRow)))
         {
             var regular = group.Where(row => !row.IsConductGrade).ToArray();
@@ -38,7 +50,7 @@ internal static class TemplateReport
                 throw new InvalidDataException($"تعداد درس‌های «{group.First().Student}» از ظرفیت قالب بیشتر است.");
 
             var page = output.AddPage(template.Pages[0]);
-            using var overlay = Draw(group.First(), regular, conduct.SingleOrDefault());
+            using var overlay = Draw(group.First(), regular, conduct.SingleOrDefault(), regularFont, finalFont, resultFont);
             using var image = XImage.FromStream(overlay);
             using var canvas = XGraphics.FromPdfPage(page, XGraphicsPdfPageOptions.Append);
             canvas.DrawImage(image, 0, 0, page.Width.Point, page.Height.Point);
@@ -52,21 +64,22 @@ internal static class TemplateReport
         File.WriteAllBytes(destination, file.ToArray());
     }
 
-    private static MemoryStream Draw(GradeRow student, GradeRow[] regular, GradeRow? conduct)
+    private static MemoryStream Draw(GradeRow student, GradeRow[] regular, GradeRow? conduct,
+        Typeface regularFont, Typeface finalFont, Typeface resultFont)
     {
         var visual = new DrawingVisual();
         using (var context = visual.RenderOpen())
         {
-            WriteText(context, student.Student, 600, 190, 280, 23);
+            WriteText(context, regularFont, student.Student, 600, 190, 280, 23);
             for (var index = 0; index < regular.Length; index++)
-                DrawRow(context, regular[index], 349 + index * 63.8, false);
+                DrawRow(context, regularFont, finalFont, regular[index], 349 + index * 63.8, false);
 
             if (conduct is not null)
-                DrawRow(context, conduct, 1178, true);
+                DrawRow(context, regularFont, finalFont, conduct, 1178, true);
 
-            WriteText(context, student.OverallAverage, 494, 1316, 125);
-            WriteText(context, student.OverallLevel, 367, 1318, 39);
-            WriteText(context, student.CohortAverage, 224, 1320, 125);
+            WriteText(context, resultFont, student.OverallAverage, 494, 1316, 125);
+            WriteText(context, resultFont, student.OverallLevel, 367, 1318, 39);
+            WriteText(context, regularFont, student.CohortAverage, 224, 1320, 125);
         }
 
         var bitmap = new RenderTargetBitmap(LayoutWidth * 2, LayoutHeight * 2, 192, 192, PixelFormats.Pbgra32);
@@ -79,22 +92,21 @@ internal static class TemplateReport
         return stream;
     }
 
-    private static void DrawRow(DrawingContext context, GradeRow row, double y, bool conduct)
+    private static void DrawRow(DrawingContext context, Typeface regular, Typeface final, GradeRow row, double y, bool conduct)
     {
-        WriteText(context, row.Subject, 836, y, 142);
-        WriteText(context, row.Coefficient, 720, y, 45);
-        WriteText(context, conduct ? row.ConductScore : row.Final, conduct ? 480 : 354, y, 125);
-        WriteText(context, row.GradeAverage, 202, y, 100);
-        WriteText(context, row.Level, 106, y, 45);
+        WriteText(context, regular, row.Subject, 836, y, 142);
+        WriteText(context, regular, row.Coefficient, 720, y, 45);
+        WriteText(context, final, conduct ? row.ConductScore : row.Final, conduct ? 480 : 354, y, 125);
+        WriteText(context, regular, row.GradeAverage, 202, y, 100);
+        WriteText(context, regular, row.Level, 106, y, 45);
         if (conduct) return;
-        WriteText(context, row.Continuous, 629, y, 100);
-        WriteText(context, row.Exam, 505, y, 100);
+        WriteText(context, regular, row.Continuous, 629, y, 100);
+        WriteText(context, regular, row.Exam, 505, y, 100);
     }
 
-    private static void WriteText(DrawingContext context, string value, double x, double y, double width, double size = 20)
+    private static void WriteText(DrawingContext context, Typeface typeface, string value, double x, double y, double width, double size = 20)
     {
         if (string.IsNullOrWhiteSpace(value)) return;
-        var typeface = new Typeface("Tahoma");
         var culture = CultureInfo.GetCultureInfo("fa-IR");
         var text = new FormattedText(value, culture, FlowDirection.RightToLeft, typeface, size, Brushes.Black, 2);
         if (text.Width > width)

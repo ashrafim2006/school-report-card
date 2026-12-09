@@ -8,6 +8,9 @@ public sealed class ReportProject
     public int Version { get; set; } = 1;
     public string WorkbookName { get; set; } = "";
     public string TemplateId { get; set; } = "template-1";
+    public string ReportFontFamily { get; set; } = "B Nazanin";
+    public bool BoldFinalGrades { get; set; } = true;
+    public bool BoldStudentResults { get; set; } = true;
     public List<GradeRow> Grades { get; set; } = [];
     public List<string> ImportNotes { get; set; } = [];
 

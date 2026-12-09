@@ -11,12 +11,14 @@ public partial class MainWindow : Window
     private ReportProject? project;
     private string? projectPath;
     private string? savedSnapshot;
+    private bool loadingAppearance = true;
 
     public MainWindow()
     {
         InitializeComponent();
         TemplatePicker.ItemsSource = TemplateReport.Templates;
         TemplatePicker.SelectedIndex = 0;
+        ShowAppearance(new ReportProject());
     }
 
     private void DownloadWorkbook(object sender, RoutedEventArgs e)
@@ -125,6 +127,32 @@ public partial class MainWindow : Window
         UpdateStatus();
     }
 
+    private void ShowAppearance(ReportProject value)
+    {
+        loadingAppearance = true;
+        var savedFont = string.IsNullOrWhiteSpace(value.ReportFontFamily) ? "B Nazanin" : value.ReportFontFamily;
+        FontPicker.ItemsSource = new[] { "B Nazanin", savedFont }.Concat(TemplateReport.FontFamilies)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        FontPicker.SelectedItem = FontPicker.Items.Cast<string>()
+            .First(name => string.Equals(name, savedFont, StringComparison.OrdinalIgnoreCase));
+        BoldGrades.IsChecked = value.BoldFinalGrades;
+        BoldResults.IsChecked = value.BoldStudentResults;
+        loadingAppearance = false;
+        ReportAppearanceChanged(this, new RoutedEventArgs());
+    }
+
+    private void ReportAppearanceChanged(object sender, RoutedEventArgs e)
+    {
+        if (loadingAppearance || FontPicker.SelectedItem is not string requested) return;
+        var resolved = TemplateReport.ResolveFont(requested);
+        FontNotice.Text = string.Equals(resolved, requested, StringComparison.OrdinalIgnoreCase)
+            ? "" : $"فونت «{requested}» نصب نیست. PDF با فونت {resolved} ساخته می‌شود.";
+        if (project is null) return;
+        project.ReportFontFamily = requested;
+        project.BoldFinalGrades = BoldGrades.IsChecked == true;
+        project.BoldStudentResults = BoldResults.IsChecked == true;
+    }
+
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         e.Cancel = !CanReplaceProject();
@@ -138,6 +166,10 @@ public partial class MainWindow : Window
         var templateId = path is null ? TemplatePicker.SelectedValue as string : value.TemplateId;
         value.TemplateId = TemplateReport.FindTemplate(templateId).Id;
         TemplatePicker.SelectedValue = value.TemplateId;
+        if (path is null)
+            ReportAppearanceChanged(this, new RoutedEventArgs());
+        else
+            ShowAppearance(value);
         savedSnapshot = path is null ? null : Snapshot();
         GradesGrid.ItemsSource = value.Grades;
         NotesList.ItemsSource = value.ImportNotes;
