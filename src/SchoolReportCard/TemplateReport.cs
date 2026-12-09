@@ -49,6 +49,14 @@ internal static class TemplateReport
     internal static string ResolveFont(string? requested) =>
         FontFamilies.FirstOrDefault(name => string.Equals(name, requested, StringComparison.OrdinalIgnoreCase)) ?? "Tahoma";
 
+    internal static FontFamily ReportFont(string? requested) =>
+        new($"{ResolveFont(requested)}, Tahoma, Segoe UI, Global User Interface");
+
+    // Some Persian fonts draw the combining hamza in the ezafe as a box.
+    internal static string PrintableText(string value) =>
+        value.Replace("ه\u0654", "ه\u200cی", StringComparison.Ordinal)
+            .Replace("ۀ", "ه\u200cی", StringComparison.Ordinal);
+
     public static Stream OpenAsset(string name) => typeof(TemplateReport).Assembly
         .GetManifestResourceStream($"SchoolReportCard.{name}") ?? throw new InvalidDataException(name);
 
@@ -91,7 +99,7 @@ internal static class TemplateReport
         if (regular.Length > 13 || conduct.Length > 1)
             throw new InvalidDataException($"تعداد درس‌های «{student.Student}» از ظرفیت قالب بیشتر است.");
 
-        var font = new FontFamily(ResolveFont(project.ReportFontFamily));
+        var font = ReportFont(project.ReportFontFamily);
         var normal = new Typeface(font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         var bold = new Typeface(font, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
         var visual = new DrawingVisual();
@@ -141,6 +149,7 @@ internal static class TemplateReport
     private static void WriteText(DrawingContext context, Typeface typeface, string value, double x, double y, double width, double size = 20)
     {
         if (string.IsNullOrWhiteSpace(value)) return;
+        value = PrintableText(value);
         var culture = CultureInfo.GetCultureInfo("fa-IR");
         var text = new FormattedText(value, culture, FlowDirection.RightToLeft, typeface, size, Brushes.Black, 2);
         if (text.Width > width)

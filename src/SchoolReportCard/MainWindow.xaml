@@ -18,7 +18,6 @@
                 <Button x:Name="ExportButton" Content="خروجی PDF" Padding="12,6" Margin="8,0,0,0" IsEnabled="False" Click="ExportPdf" />
                 <Button x:Name="PreviewButton" Content="پیش‌نمایش و اصلاح فرم" Padding="12,6" Margin="8,0,0,0" IsEnabled="False" Click="PreviewReport" />
                 <Button x:Name="FieldsButton" Content="انتخاب فیلدهای خروجی" Padding="10,6" IsEnabled="False" Click="ChooseFields" />
-                <Button x:Name="MasterButton" Content="اکسل مادر" Padding="10,6" Margin="6,0" IsEnabled="False" Click="ExportMaster" />
             </WrapPanel>
             <Expander Header="فونت و ضخامت متن کارنامه" Margin="0,0,0,10">
                 <StackPanel>

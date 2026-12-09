@@ -100,15 +100,6 @@ public partial class MainWindow : Window
         if(project!=null && ReportOptions.Fields(this,project)) UpdateStatus("انتخاب فیلدها ذخیره شد.");
     }
 
-    private void ExportMaster(object sender,RoutedEventArgs e)
-    {
-        if(!CommitEdits())return;
-        var data=OutputSheet(); if(data==null)return;
-        data.TemplateId="master";
-        var dialog=new SaveFileDialog{Filter="Excel (*.xlsx)|*.xlsx",FileName=OutputName(data)+".xlsx"};
-        if(dialog.ShowDialog(this)==true)Run(()=>{ReportTables.MasterWorkbook(data,dialog.FileName); UpdateStatus("اکسل مادر ذخیره شد.");});
-    }
-
     private void PreviewReport(object sender, RoutedEventArgs e)
     {
         if (project is null || !CommitEdits()) return;
@@ -246,7 +237,7 @@ public partial class MainWindow : Window
         NotesPanel.Visibility = value.ImportNotes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         SaveButton.IsEnabled = ExportButton.IsEnabled = true;
         PreviewButton.IsEnabled = value.Grades.Count != 0;
-        FieldsButton.IsEnabled=MasterButton.IsEnabled=PreviewButton.IsEnabled;
+        FieldsButton.IsEnabled=PreviewButton.IsEnabled;
         UpdateStatus();
     }
 
