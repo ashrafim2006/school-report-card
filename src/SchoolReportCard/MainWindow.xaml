@@ -8,9 +8,12 @@
             <TextBlock Text="سامانه تولید کارنامه" FontSize="28" FontWeight="Bold" Foreground="#183247" />
             <WrapPanel Margin="0,14,0,12">
                 <Button Content="ورود اکسل" Padding="12,6" Margin="0,0,8,0" Click="ImportWorkbook" />
+                <Button Content="دانلود اکسل نمونه" Padding="12,6" Margin="0,0,8,0" Click="DownloadWorkbook" />
+                <Button Content="باز کردن نمونهٔ نمایشی" Padding="12,6" Margin="0,0,8,0" Click="OpenDemo" />
                 <Button Content="باز کردن پروژه" Padding="12,6" Margin="0,0,8,0" Click="OpenProject" />
                 <Button x:Name="SaveButton" Content="ذخیره پروژه" Padding="12,6" Margin="0,0,8,0" IsEnabled="False" Click="SaveProject" />
                 <Button x:Name="TemplateButton" Content="انتخاب قالب PDF" Padding="12,6" IsEnabled="False" Click="SelectTemplate" />
+                <Button x:Name="ExportButton" Content="خروجی PDF" Padding="12,6" Margin="8,0,0,0" IsEnabled="False" Click="ExportPdf" />
             </WrapPanel>
             <TextBlock x:Name="StatusText" Text="یک فایل اکسل یا پروندهٔ ذخیره‌شده را باز کنید." TextWrapping="Wrap" />
         </StackPanel>

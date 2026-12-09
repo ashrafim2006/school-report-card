@@ -432,3 +432,8 @@ FodyWeavers.xsd
 *.xlsm
 *.xls
 *.pdf
+
+!src/SchoolReportCard/Assets/sample.xlsx
+!src/SchoolReportCard/Assets/template-1.pdf
+.preview/
+output/

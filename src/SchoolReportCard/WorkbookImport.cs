@@ -50,6 +50,12 @@ internal static partial class WorkbookImport
     {
         var classColumn = Find(headers, "کلاس", "نام کلاس");
         var coefficientColumn = Find(headers, Coefficients);
+        var conduct = Find(headers, "نمره انضباط");
+        var overallAverage = Find(headers, "معدل دانش آموز");
+        var overallLevel = Find(headers, "سطح دانش آموز");
+        var cohortAverage = Find(headers, "میانگین پایه");
+        // The supplied workbook has ten columns per subject and a separate conduct block.
+        var knownLayout = subjectColumn == 168 && conduct == 137 && sheet.Cell(headerRow, 6).HasFormula;
         var subjects = new List<SubjectMapping>();
 
         var emptyFinals = 0;
@@ -66,12 +72,23 @@ internal static partial class WorkbookImport
                 Find(headers, $"میانگین نهایی {subject}", $"میانگین پایه {subject}"),
                 Find(headers, $"سطح {subject}"));
 
+            var slot = row - headerRow - 1;
+            if (knownLayout && slot is >= 0 and < 13)
+            {
+                var start = 6 + slot * 10;
+                mapping = mapping with { Continuous = start, Exam = start + 1, Final = start + 2,
+                    Level = start + 5, GradeAverage = start + 9 };
+            }
+
             if (mapping.Continuous == 0 && mapping.Exam == 0 && mapping.Final == 0)
                 project.ImportNotes.Add($"«{sheet.Name}» — ستون نمرهٔ «{subject}» پیدا نشد یا تکراری است.");
             if (mapping.Coefficient.Length == 0)
                 project.ImportNotes.Add($"«{sheet.Name}» — ضریب «{subject}» پیدا نشد.");
             subjects.Add(mapping);
         }
+        if (conduct != 0)
+            subjects.Add(new SubjectMapping("انضباط", "", 0, 0, conduct,
+                Find(headers, "میانگین انضباط", "میانگین انصباط"), 0, true));
 
         for (var row = headerRow + 1; row <= lastRow; row++)
         {
@@ -87,9 +104,12 @@ internal static partial class WorkbookImport
                 {
                     Sheet = sheet.Name, SourceRow = row, Student = student,
                     ClassName = ReadCell(sheet, row, classColumn), Subject = subject.Name,
-                    Coefficient = subject.Coefficient, Continuous = ReadCell(sheet, row, subject.Continuous),
+                    Coefficient = subject.IsConduct ? ReadCell(sheet, row, Find(headers, "ضریب انضباط")) : subject.Coefficient,
+                    Continuous = ReadCell(sheet, row, subject.Continuous),
                     Exam = ReadCell(sheet, row, subject.Exam), Final = ReadCell(sheet, row, subject.Final),
-                    GradeAverage = ReadCell(sheet, row, subject.GradeAverage), Level = ReadCell(sheet, row, subject.Level)
+                    GradeAverage = ReadCell(sheet, row, subject.GradeAverage), Level = ReadCell(sheet, row, subject.Level),
+                    IsConduct = subject.IsConduct, OverallAverage = ReadCell(sheet, row, overallAverage),
+                    OverallLevel = ReadCell(sheet, row, overallLevel), CohortAverage = ReadCell(sheet, row, cohortAverage)
                 };
                 if (subject.Final != 0 && grade.Final.Length == 0 && (grade.Continuous.Length != 0 || grade.Exam.Length != 0))
                     emptyFinals++;
@@ -138,5 +158,5 @@ internal static partial class WorkbookImport
     private static partial Regex Whitespace();
 
     private sealed record SubjectMapping(string Name, string Coefficient, int Continuous,
-        int Exam, int Final, int GradeAverage, int Level);
+        int Exam, int Final, int GradeAverage, int Level, bool IsConduct = false);
 }

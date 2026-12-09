@@ -14,6 +14,61 @@ public partial class MainWindow : Window
 
     public MainWindow() => InitializeComponent();
 
+    private void DownloadWorkbook(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog { Filter = "فایل اکسل (*.xlsx)|*.xlsx", FileName = "نمونه نهایی اکسل پشتیبان.xlsx" };
+        if (dialog.ShowDialog(this) != true) return;
+        Run(() =>
+        {
+            using var input = TemplateReport.OpenAsset("Sample.xlsx");
+            using var output = File.Create(dialog.FileName);
+            input.CopyTo(output);
+            StatusText.Text = "اکسل نمونه ذخیره شد.";
+        });
+    }
+
+    private void OpenDemo(object sender, RoutedEventArgs e)
+    {
+        if (!CanReplaceProject()) return;
+        ShowProject(CreateDemo(), null);
+    }
+
+    internal static ReportProject CreateDemo()
+    {
+        var demo = new ReportProject { WorkbookName = "نمونهٔ نمایشی • داده‌های ساختگی" };
+        string[] titles = ["دین و زندگی", "فارسی", "عربی", "زبان انگلیسی", "حسابان", "هندسه", "فیزیک", "آمار و احتمال", "شیمی", "انسان و محیط زیست", "زمین‌شناسی", "تاریخ", "تربیت بدنی", "انضباط"];
+        string[] students = ["آرمان نمونه", "پارسا نمایشی"];
+        for (var index = 0; index < students.Length; index++)
+            for (var lesson = 0; lesson < titles.Length; lesson++)
+            {
+                var conduct = lesson == titles.Length - 1;
+                var score = (16 + (lesson + index) % 4).ToString();
+                demo.Grades.Add(new GradeRow
+                {
+                    Sheet = "ریاضی", SourceRow = index + 2, Student = students[index], ClassName = "یازدهم ریاضی",
+                    Subject = titles[lesson], Coefficient = "۲", IsConduct = conduct,
+                    Continuous = conduct ? "" : "۱۸", Exam = conduct ? "" : score, Final = conduct ? "۲۰" : score,
+                    GradeAverage = "۱۷٫۵", Level = conduct ? "" : "۲", OverallAverage = "۱۷٫۸۵",
+                    OverallLevel = "۲", CohortAverage = "۱۷٫۵"
+                });
+            }
+        return demo;
+    }
+
+    private void ExportPdf(object sender, RoutedEventArgs e)
+    {
+        if (project is null || !CommitEdits()) return;
+        var dialog = new SaveFileDialog { Filter = "کارنامه PDF (*.pdf)|*.pdf", FileName = "کارنامه.pdf" };
+        if (dialog.ShowDialog(this) != true) return;
+        Run(() =>
+        {
+            TemplateReport.Write(project, dialog.FileName);
+            StatusText.Text = "PDF کارنامه ذخیره شد.";
+            if (MessageBox.Show(this, "PDF را باز کنم؟", "کارنامه", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dialog.FileName) { UseShellExecute = true });
+        });
+    }
+
     private void ImportWorkbook(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Filter = "فایل اکسل (*.xlsx)|*.xlsx" };
@@ -91,7 +146,7 @@ public partial class MainWindow : Window
         GradesGrid.ItemsSource = value.Grades;
         NotesList.ItemsSource = value.ImportNotes;
         NotesPanel.Visibility = value.ImportNotes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        SaveButton.IsEnabled = TemplateButton.IsEnabled = true;
+        SaveButton.IsEnabled = TemplateButton.IsEnabled = ExportButton.IsEnabled = true;
         UpdateStatus();
     }
 
@@ -101,7 +156,7 @@ public partial class MainWindow : Window
             return;
 
         var count = project.Grades.Select(row => (row.Sheet, row.SourceRow)).Distinct().Count();
-        var template = project.TemplateName ?? "انتخاب نشده";
+        var template = project.TemplateName ?? "قالب شمارهٔ ۱";
         StatusText.Text = $"{project.WorkbookName} | {count} دانش‌آموز | قالب: {template} {message}";
     }
 

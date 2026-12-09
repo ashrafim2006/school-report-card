@@ -8,5 +8,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="ClosedXML" Version="0.105.1" />
+    <PackageReference Include="PDFsharp" Version="6.2.4" />
+    <EmbeddedResource Include="Assets/sample.xlsx" LogicalName="SchoolReportCard.Sample.xlsx" />
+    <EmbeddedResource Include="Assets/template-1.pdf" LogicalName="SchoolReportCard.Template.pdf" />
   </ItemGroup>
 </Project>

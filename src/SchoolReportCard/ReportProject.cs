@@ -50,4 +50,8 @@ public sealed class GradeRow
     public string Final { get; set; } = "";
     public string GradeAverage { get; set; } = "";
     public string Level { get; set; } = "";
+    public bool IsConduct { get; set; }
+    public string OverallAverage { get; set; } = "";
+    public string OverallLevel { get; set; } = "";
+    public string CohortAverage { get; set; } = "";
 }
