@@ -76,6 +76,25 @@ public partial class MainWindow : Window
         });
     }
 
+    private void PreviewReport(object sender, RoutedEventArgs e)
+    {
+        if (project is null || !CommitEdits()) return;
+        var selected = GradesGrid.SelectedItem as GradeRow ?? project.Grades.FirstOrDefault();
+        if (selected is null) return;
+        var rows = project.Grades.Where(row => row.Sheet == selected.Sheet && row.SourceRow == selected.SourceRow).ToArray();
+        Run(() =>
+        {
+            var preview = new ReportPreview(project, rows) { Owner = this };
+            if (preview.ShowDialog() != true) return;
+            project.FieldOffsets = preview.Draft.FieldOffsets;
+            project.ReportFontFamily = preview.Draft.ReportFontFamily;
+            project.BoldFinalGrades = preview.Draft.BoldFinalGrades;
+            project.BoldStudentResults = preview.Draft.BoldStudentResults;
+            ShowAppearance(project);
+            UpdateStatus("تنظیمات برای همهٔ کارنامه‌های این پروژه اعمال شد.");
+        });
+    }
+
     private void ImportWorkbook(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Filter = "فایل اکسل (*.xlsx)|*.xlsx" };
@@ -175,6 +194,7 @@ public partial class MainWindow : Window
         NotesList.ItemsSource = value.ImportNotes;
         NotesPanel.Visibility = value.ImportNotes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         SaveButton.IsEnabled = ExportButton.IsEnabled = true;
+        PreviewButton.IsEnabled = value.Grades.Count != 0;
         UpdateStatus();
     }
 

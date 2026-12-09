@@ -11,10 +11,29 @@ namespace SchoolReportCard;
 
 internal static class TemplateReport
 {
-    private const int LayoutWidth = 993;
-    private const int LayoutHeight = 1404;
+    internal const int LayoutWidth = 993;
+    internal const int LayoutHeight = 1404;
 
     internal sealed record BuiltInTemplate(string Id, string Title, string AssetName);
+    internal sealed record LayoutField(string Id, string Title, double X, double Y, double Width, double Size = 20);
+
+    internal static IReadOnlyList<LayoutField> Fields { get; } =
+    [
+        new("student", "نام دانش‌آموز", 600, 190, 280, 23),
+        new("subject", "ستون نام درس", 836, 349, 142),
+        new("coefficient", "ستون ضریب", 720, 349, 45),
+        new("continuous", "ستون مستمر", 629, 349, 100),
+        new("exam", "ستون پایانی", 505, 349, 100),
+        new("final", "ستون نمرهٔ کلی", 354, 349, 125),
+        new("grade-average", "ستون میانگین پایه", 202, 349, 100),
+        new("level", "ستون سطح", 106, 349, 45),
+        new("conduct", "نمرهٔ انضباط", 480, 1178, 125),
+        new("overall", "معدل کل", 494, 1316, 125),
+        new("overall-level", "سطح دانش‌آموز", 367, 1318, 39),
+        new("cohort", "میانگین پایه در پایین صفحه", 224, 1320, 125)
+    ];
+
+    private static readonly IReadOnlyDictionary<string, LayoutField> FieldMap = Fields.ToDictionary(field => field.Id);
 
     internal static IReadOnlyList<BuiltInTemplate> Templates { get; } =
         [new("template-1", "قالب شمارهٔ ۱ · یازدهم ریاضی", "Template.pdf")];
@@ -37,20 +56,14 @@ internal static class TemplateReport
         using var asset = OpenAsset(FindTemplate(project.TemplateId).AssetName);
         using var template = PdfReader.Open(asset, PdfDocumentOpenMode.Import);
         using var output = new PdfDocument();
-        var font = new FontFamily(ResolveFont(project.ReportFontFamily));
-        var regularFont = new Typeface(font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        var boldFont = new Typeface(font, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
-        var finalFont = project.BoldFinalGrades ? boldFont : regularFont;
-        var resultFont = project.BoldStudentResults ? boldFont : regularFont;
         foreach (var group in project.Grades.GroupBy(row => (row.Sheet, row.SourceRow)))
         {
-            var regular = group.Where(row => !row.IsConductGrade).ToArray();
-            var conduct = group.Where(row => row.IsConductGrade && row.ConductScore.Length != 0).ToArray();
-            if (regular.Length > 13 || conduct.Length > 1)
-                throw new InvalidDataException($"تعداد درس‌های «{group.First().Student}» از ظرفیت قالب بیشتر است.");
-
             var page = output.AddPage(template.Pages[0]);
-            using var overlay = Draw(group.First(), regular, conduct.SingleOrDefault(), regularFont, finalFont, resultFont);
+            using var overlay = new MemoryStream();
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(RenderStudent(project, group.ToArray())));
+            encoder.Save(overlay);
+            overlay.Position = 0;
             using var image = XImage.FromStream(overlay);
             using var canvas = XGraphics.FromPdfPage(page, XGraphicsPdfPageOptions.Append);
             canvas.DrawImage(image, 0, 0, page.Width.Point, page.Height.Point);
@@ -64,44 +77,59 @@ internal static class TemplateReport
         File.WriteAllBytes(destination, file.ToArray());
     }
 
-    private static MemoryStream Draw(GradeRow student, GradeRow[] regular, GradeRow? conduct,
-        Typeface regularFont, Typeface finalFont, Typeface resultFont)
+    internal static BitmapSource RenderStudent(ReportProject project, IReadOnlyList<GradeRow> rows)
     {
+        var student = rows.First();
+        var regular = rows.Where(row => !row.IsConductGrade).ToArray();
+        var conduct = rows.Where(row => row.IsConductGrade && row.ConductScore.Length != 0).ToArray();
+        if (regular.Length > 13 || conduct.Length > 1)
+            throw new InvalidDataException($"تعداد درس‌های «{student.Student}» از ظرفیت قالب بیشتر است.");
+
+        var font = new FontFamily(ResolveFont(project.ReportFontFamily));
+        var normal = new Typeface(font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        var bold = new Typeface(font, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
         var visual = new DrawingVisual();
         using (var context = visual.RenderOpen())
         {
-            WriteText(context, regularFont, student.Student, 600, 190, 280, 23);
+            void Paint(string id, string value, double vertical = 0, bool heavy = false)
+            {
+                var field = FieldMap[id];
+                var offset = project.FieldOffsets.GetValueOrDefault(id);
+                WriteText(context, heavy ? bold : normal, value, field.X + (offset?.X ?? 0),
+                    field.Y + vertical + (offset?.Y ?? 0), field.Width, field.Size);
+            }
+
+            void PaintRow(GradeRow row, double dy, bool isConduct)
+            {
+                Paint("subject", row.Subject, dy);
+                Paint("coefficient", row.Coefficient, dy);
+                Paint("grade-average", row.GradeAverage, dy);
+                Paint("level", row.Level, dy);
+                if (isConduct)
+                    Paint("conduct", row.ConductScore, heavy: project.BoldFinalGrades);
+                else
+                {
+                    Paint("final", row.Final, dy, project.BoldFinalGrades);
+                    Paint("continuous", row.Continuous, dy);
+                    Paint("exam", row.Exam, dy);
+                }
+            }
+
+            Paint("student", student.Student);
             for (var index = 0; index < regular.Length; index++)
-                DrawRow(context, regularFont, finalFont, regular[index], 349 + index * 63.8, false);
+                PaintRow(regular[index], index * 63.8, false);
 
-            if (conduct is not null)
-                DrawRow(context, regularFont, finalFont, conduct, 1178, true);
+            if (conduct.Length == 1)
+                PaintRow(conduct[0], 1178 - 349, true);
 
-            WriteText(context, resultFont, student.OverallAverage, 494, 1316, 125);
-            WriteText(context, resultFont, student.OverallLevel, 367, 1318, 39);
-            WriteText(context, regularFont, student.CohortAverage, 224, 1320, 125);
+            Paint("overall", student.OverallAverage, heavy: project.BoldStudentResults);
+            Paint("overall-level", student.OverallLevel, heavy: project.BoldStudentResults);
+            Paint("cohort", student.CohortAverage);
         }
 
         var bitmap = new RenderTargetBitmap(LayoutWidth * 2, LayoutHeight * 2, 192, 192, PixelFormats.Pbgra32);
         bitmap.Render(visual);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        var stream = new MemoryStream();
-        encoder.Save(stream);
-        stream.Position = 0;
-        return stream;
-    }
-
-    private static void DrawRow(DrawingContext context, Typeface regular, Typeface final, GradeRow row, double y, bool conduct)
-    {
-        WriteText(context, regular, row.Subject, 836, y, 142);
-        WriteText(context, regular, row.Coefficient, 720, y, 45);
-        WriteText(context, final, conduct ? row.ConductScore : row.Final, conduct ? 480 : 354, y, 125);
-        WriteText(context, regular, row.GradeAverage, 202, y, 100);
-        WriteText(context, regular, row.Level, 106, y, 45);
-        if (conduct) return;
-        WriteText(context, regular, row.Continuous, 629, y, 100);
-        WriteText(context, regular, row.Exam, 505, y, 100);
+        return bitmap;
     }
 
     private static void WriteText(DrawingContext context, Typeface typeface, string value, double x, double y, double width, double size = 20)

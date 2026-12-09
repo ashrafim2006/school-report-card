@@ -11,6 +11,7 @@ public sealed class ReportProject
     public string ReportFontFamily { get; set; } = "B Nazanin";
     public bool BoldFinalGrades { get; set; } = true;
     public bool BoldStudentResults { get; set; } = true;
+    public Dictionary<string, FieldOffset> FieldOffsets { get; set; } = new();
     public List<GradeRow> Grades { get; set; } = [];
     public List<string> ImportNotes { get; set; } = [];
 
@@ -21,6 +22,7 @@ public sealed class ReportProject
         if (project is not { Version: 1, Grades: not null, ImportNotes: not null })
             throw new InvalidDataException("ساختار پرونده یا نسخهٔ آن پشتیبانی نمی‌شود.");
         project.Grades.RemoveAll(row => row.IsConductGrade && row.ConductScore.Length == 0);
+        project.FieldOffsets ??= new();
         return project;
     }
 
@@ -39,6 +41,8 @@ public sealed class ReportProject
         }
     }
 }
+
+public sealed record FieldOffset(double X, double Y);
 
 public sealed class GradeRow
 {

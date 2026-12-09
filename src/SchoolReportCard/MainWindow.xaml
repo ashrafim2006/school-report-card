@@ -16,6 +16,7 @@
                 <ComboBox x:Name="TemplatePicker" MinWidth="185" DisplayMemberPath="Title" SelectedValuePath="Id"
                           SelectionChanged="TemplateChanged" VerticalContentAlignment="Center" />
                 <Button x:Name="ExportButton" Content="خروجی PDF" Padding="12,6" Margin="8,0,0,0" IsEnabled="False" Click="ExportPdf" />
+                <Button x:Name="PreviewButton" Content="پیش‌نمایش و اصلاح فرم" Padding="12,6" Margin="8,0,0,0" IsEnabled="False" Click="PreviewReport" />
             </WrapPanel>
             <Expander Header="فونت و ضخامت متن کارنامه" Margin="0,0,0,10">
                 <StackPanel>

@@ -11,5 +11,6 @@
     <PackageReference Include="PDFsharp" Version="6.2.4" />
     <EmbeddedResource Include="Assets/sample.xlsx" LogicalName="SchoolReportCard.Sample.xlsx" />
     <EmbeddedResource Include="Assets/template-1.pdf" LogicalName="SchoolReportCard.Template.pdf" />
+    <EmbeddedResource Include="Assets/template-1-preview.png" LogicalName="SchoolReportCard.TemplatePreview.png" />
   </ItemGroup>
 </Project>
