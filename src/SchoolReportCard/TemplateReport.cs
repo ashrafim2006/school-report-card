@@ -14,24 +14,26 @@ internal static class TemplateReport
     private const int LayoutWidth = 993;
     private const int LayoutHeight = 1404;
 
+    internal sealed record BuiltInTemplate(string Id, string Title, string AssetName);
+
+    internal static IReadOnlyList<BuiltInTemplate> Templates { get; } =
+        [new("template-1", "قالب شمارهٔ ۱ · یازدهم ریاضی", "Template.pdf")];
+
+    internal static BuiltInTemplate FindTemplate(string? id) =>
+        Templates.FirstOrDefault(template => template.Id == id) ?? Templates[0];
+
     public static Stream OpenAsset(string name) => typeof(TemplateReport).Assembly
         .GetManifestResourceStream($"SchoolReportCard.{name}") ?? throw new InvalidDataException(name);
 
     public static void Write(ReportProject project, string destination)
     {
-        using var master = OpenAsset("Template.pdf");
-        using var asset = new MemoryStream();
-        master.CopyTo(asset);
-        if (project.TemplatePdf is { } selected && !asset.ToArray().AsSpan().SequenceEqual(selected))
-            throw new InvalidDataException("در این نسخه فقط چیدمان قالب شمارهٔ ۱ برای خروجی تنظیم شده است.");
-
-        asset.Position = 0;
+        using var asset = OpenAsset(FindTemplate(project.TemplateId).AssetName);
         using var template = PdfReader.Open(asset, PdfDocumentOpenMode.Import);
         using var output = new PdfDocument();
         foreach (var group in project.Grades.GroupBy(row => (row.Sheet, row.SourceRow)))
         {
-            var regular = group.Where(row => !IsConduct(row)).ToArray();
-            var conduct = group.Where(IsConduct).ToArray();
+            var regular = group.Where(row => !row.IsConductGrade).ToArray();
+            var conduct = group.Where(row => row.IsConductGrade && row.ConductScore.Length != 0).ToArray();
             if (regular.Length > 13 || conduct.Length > 1)
                 throw new InvalidDataException($"تعداد درس‌های «{group.First().Student}» از ظرفیت قالب بیشتر است.");
 
@@ -49,8 +51,6 @@ internal static class TemplateReport
         output.Save(file, false);
         File.WriteAllBytes(destination, file.ToArray());
     }
-
-    private static bool IsConduct(GradeRow row) => row.IsConduct || row.Subject.Trim() == "انضباط";
 
     private static MemoryStream Draw(GradeRow student, GradeRow[] regular, GradeRow? conduct)
     {
@@ -83,7 +83,7 @@ internal static class TemplateReport
     {
         WriteText(context, row.Subject, 836, y, 142);
         WriteText(context, row.Coefficient, 720, y, 45);
-        WriteText(context, row.Final, conduct ? 480 : 354, y, 125);
+        WriteText(context, conduct ? row.ConductScore : row.Final, conduct ? 480 : 354, y, 125);
         WriteText(context, row.GradeAverage, 202, y, 100);
         WriteText(context, row.Level, 106, y, 45);
         if (conduct) return;

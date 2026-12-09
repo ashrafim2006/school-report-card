@@ -12,7 +12,12 @@ public partial class MainWindow : Window
     private string? projectPath;
     private string? savedSnapshot;
 
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+        TemplatePicker.ItemsSource = TemplateReport.Templates;
+        TemplatePicker.SelectedIndex = 0;
+    }
 
     private void DownloadWorkbook(object sender, RoutedEventArgs e)
     {
@@ -112,24 +117,12 @@ public partial class MainWindow : Window
         });
     }
 
-    private void SelectTemplate(object sender, RoutedEventArgs e)
+    private void TemplateChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (project is null)
+        if (project is null || TemplatePicker.SelectedValue is not string templateId)
             return;
-
-        var dialog = new OpenFileDialog { Filter = "قالب PDF (*.pdf)|*.pdf" };
-        if (dialog.ShowDialog(this) != true)
-            return;
-
-        Run(() =>
-        {
-            var bytes = File.ReadAllBytes(dialog.FileName);
-            if (!bytes.AsSpan().StartsWith("%PDF-"u8))
-                throw new InvalidDataException("فایل انتخاب‌شده PDF معتبر نیست.");
-            project.TemplatePdf = bytes;
-            project.TemplateName = Path.GetFileName(dialog.FileName);
-            UpdateStatus();
-        });
+        project.TemplateId = templateId;
+        UpdateStatus();
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
@@ -142,11 +135,14 @@ public partial class MainWindow : Window
     {
         project = value;
         projectPath = path;
+        var templateId = path is null ? TemplatePicker.SelectedValue as string : value.TemplateId;
+        value.TemplateId = TemplateReport.FindTemplate(templateId).Id;
+        TemplatePicker.SelectedValue = value.TemplateId;
         savedSnapshot = path is null ? null : Snapshot();
         GradesGrid.ItemsSource = value.Grades;
         NotesList.ItemsSource = value.ImportNotes;
         NotesPanel.Visibility = value.ImportNotes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        SaveButton.IsEnabled = TemplateButton.IsEnabled = ExportButton.IsEnabled = true;
+        SaveButton.IsEnabled = ExportButton.IsEnabled = true;
         UpdateStatus();
     }
 
@@ -156,7 +152,7 @@ public partial class MainWindow : Window
             return;
 
         var count = project.Grades.Select(row => (row.Sheet, row.SourceRow)).Distinct().Count();
-        var template = project.TemplateName ?? "قالب شمارهٔ ۱";
+        var template = TemplateReport.FindTemplate(project.TemplateId).Title;
         StatusText.Text = $"{project.WorkbookName} | {count} دانش‌آموز | قالب: {template} {message}";
     }
 

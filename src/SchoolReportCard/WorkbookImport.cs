@@ -51,6 +51,7 @@ internal static partial class WorkbookImport
         var classColumn = Find(headers, "کلاس", "نام کلاس");
         var coefficientColumn = Find(headers, Coefficients);
         var conduct = Find(headers, "نمره انضباط");
+        var conductCoefficient = Find(headers, "ضریب انضباط");
         var overallAverage = Find(headers, "معدل دانش آموز");
         var overallLevel = Find(headers, "سطح دانش آموز");
         var cohortAverage = Find(headers, "میانگین پایه");
@@ -70,7 +71,7 @@ internal static partial class WorkbookImport
                 Find(headers, $"برگه {subject}", $"پایانی {subject}", $"نمره پایانی {subject}"),
                 Find(headers, $"نهایی {subject}", $"نمره کلی {subject}"),
                 Find(headers, $"میانگین نهایی {subject}", $"میانگین پایه {subject}"),
-                Find(headers, $"سطح {subject}"));
+                Find(headers, $"سطح {subject}"), Normalize(subject) == "انضباط");
 
             var slot = row - headerRow - 1;
             if (knownLayout && slot is >= 0 and < 13)
@@ -87,8 +88,8 @@ internal static partial class WorkbookImport
             subjects.Add(mapping);
         }
         if (conduct != 0)
-            subjects.Add(new SubjectMapping("انضباط", "", 0, 0, conduct,
-                Find(headers, "میانگین انضباط", "میانگین انصباط"), 0, true));
+            subjects.Insert(0, new SubjectMapping("انضباط", "", 0, 0, conduct,
+                Find(headers, "میانگین انضباط", "میانگین انصباط"), 0, true, true));
 
         for (var row = headerRow + 1; row <= lastRow; row++)
         {
@@ -98,23 +99,32 @@ internal static partial class WorkbookImport
             if (student.Length == 0)
                 continue;
 
+            GradeRow? conductGrade = null;
             foreach (var subject in subjects)
             {
                 var grade = new GradeRow
                 {
                     Sheet = sheet.Name, SourceRow = row, Student = student,
                     ClassName = ReadCell(sheet, row, classColumn), Subject = subject.Name,
-                    Coefficient = subject.IsConduct ? ReadCell(sheet, row, Find(headers, "ضریب انضباط")) : subject.Coefficient,
+                    Coefficient = subject.UsesConductColumn ? ReadCell(sheet, row, conductCoefficient) : subject.Coefficient,
                     Continuous = ReadCell(sheet, row, subject.Continuous),
                     Exam = ReadCell(sheet, row, subject.Exam), Final = ReadCell(sheet, row, subject.Final),
                     GradeAverage = ReadCell(sheet, row, subject.GradeAverage), Level = ReadCell(sheet, row, subject.Level),
                     IsConduct = subject.IsConduct, OverallAverage = ReadCell(sheet, row, overallAverage),
                     OverallLevel = ReadCell(sheet, row, overallLevel), CohortAverage = ReadCell(sheet, row, cohortAverage)
                 };
+                if (grade.IsConductGrade)
+                {
+                    if (grade.ConductScore.Length != 0)
+                        conductGrade ??= grade;
+                    continue;
+                }
                 if (subject.Final != 0 && grade.Final.Length == 0 && (grade.Continuous.Length != 0 || grade.Exam.Length != 0))
                     emptyFinals++;
                 project.Grades.Add(grade);
             }
+            if (conductGrade is not null)
+                project.Grades.Add(conductGrade);
         }
 
         if (emptyFinals != 0)
@@ -158,5 +168,5 @@ internal static partial class WorkbookImport
     private static partial Regex Whitespace();
 
     private sealed record SubjectMapping(string Name, string Coefficient, int Continuous,
-        int Exam, int Final, int GradeAverage, int Level, bool IsConduct = false);
+        int Exam, int Final, int GradeAverage, int Level, bool IsConduct = false, bool UsesConductColumn = false);
 }

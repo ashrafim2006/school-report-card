@@ -7,8 +7,7 @@ public sealed class ReportProject
 {
     public int Version { get; set; } = 1;
     public string WorkbookName { get; set; } = "";
-    public string? TemplateName { get; set; }
-    public byte[]? TemplatePdf { get; set; }
+    public string TemplateId { get; set; } = "template-1";
     public List<GradeRow> Grades { get; set; } = [];
     public List<string> ImportNotes { get; set; } = [];
 
@@ -16,9 +15,10 @@ public sealed class ReportProject
     {
         using var input = File.OpenRead(path);
         var project = JsonSerializer.Deserialize<ReportProject>(input);
-        return project is { Version: 1, Grades: not null, ImportNotes: not null }
-            ? project
-            : throw new InvalidDataException("ساختار پرونده یا نسخهٔ آن پشتیبانی نمی‌شود.");
+        if (project is not { Version: 1, Grades: not null, ImportNotes: not null })
+            throw new InvalidDataException("ساختار پرونده یا نسخهٔ آن پشتیبانی نمی‌شود.");
+        project.Grades.RemoveAll(row => row.IsConductGrade && row.ConductScore.Length == 0);
+        return project;
     }
 
     public void Save(string path)
@@ -54,4 +54,10 @@ public sealed class GradeRow
     public string OverallAverage { get; set; } = "";
     public string OverallLevel { get; set; } = "";
     public string CohortAverage { get; set; } = "";
+
+    internal bool IsConductGrade => IsConduct || Subject.Trim() == "انضباط";
+
+    internal string ConductScore => !string.IsNullOrWhiteSpace(Final) ? Final
+        : !string.IsNullOrWhiteSpace(Exam) ? Exam
+        : Continuous.Trim();
 }
