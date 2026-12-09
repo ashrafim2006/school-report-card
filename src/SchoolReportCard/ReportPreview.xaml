@@ -23,6 +23,8 @@
                 <Button Content="بازنشانی جای همین فیلد" HorizontalAlignment="Right" Padding="8,4" Click="ResetField" />
                 <Label Content="فونت PDF" Target="{Binding ElementName=FontPicker}" Margin="0,14,0,0" />
                 <ComboBox x:Name="FontPicker" SelectionChanged="AppearanceChanged" />
+                <Label Content="اندازهٔ قلم (پوینت)" Target="{Binding ElementName=SizePicker}" />
+                <ComboBox x:Name="SizePicker" SelectionChanged="AppearanceChanged" />
                 <TextBlock x:Name="FontNotice" TextWrapping="Wrap" Margin="0,4" />
                 <CheckBox x:Name="BoldGrades" Content="نمرهٔ کلی پررنگ" Margin="0,5" Checked="AppearanceChanged" Unchecked="AppearanceChanged" />
                 <CheckBox x:Name="BoldResults" Content="معدل و سطح دانش‌آموز پررنگ" Margin="0,5" Checked="AppearanceChanged" Unchecked="AppearanceChanged" />

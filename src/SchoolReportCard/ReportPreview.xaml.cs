@@ -17,6 +17,7 @@ public partial class ReportPreview : Window
         Draft = new ReportProject
         {
             TemplateId = project.TemplateId,
+            FontPoints = project.FontPoints,
             ReportFontFamily = project.ReportFontFamily,
             BoldFinalGrades = project.BoldFinalGrades,
             BoldStudentResults = project.BoldStudentResults,
@@ -34,6 +35,8 @@ public partial class ReportPreview : Window
         FontPicker.ItemsSource = new[] { Draft.ReportFontFamily, "B Nazanin" }.Concat(TemplateReport.FontFamilies)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         FontPicker.SelectedIndex = 0;
+        SizePicker.ItemsSource=Enumerable.Range(8,17).ToArray();
+        SizePicker.SelectedItem=Math.Clamp(Draft.FontPoints,8,24);
         BoldGrades.IsChecked = Draft.BoldFinalGrades;
         BoldResults.IsChecked = Draft.BoldStudentResults;
         initializing = false;
@@ -45,6 +48,7 @@ public partial class ReportPreview : Window
     {
         if (initializing || FontPicker.SelectedItem is not string font) return;
         Draft.ReportFontFamily = font;
+        Draft.FontPoints=SizePicker.SelectedItem is int size?size:12;
         Draft.BoldFinalGrades = BoldGrades.IsChecked == true;
         Draft.BoldStudentResults = BoldResults.IsChecked == true;
         var resolved = TemplateReport.ResolveFont(font);

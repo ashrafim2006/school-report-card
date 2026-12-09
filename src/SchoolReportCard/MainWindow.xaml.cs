@@ -18,6 +18,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         TemplatePicker.ItemsSource = TemplateReport.Templates;
         TemplatePicker.SelectedIndex = 0;
+        SizePicker.ItemsSource=Enumerable.Range(8,17).ToArray();
         ShowAppearance(new ReportProject());
     }
 
@@ -56,7 +57,10 @@ public partial class MainWindow : Window
                     Subject = titles[lesson], Coefficient = "۲", IsConduct = conduct,
                     Continuous = conduct ? "" : "۱۸", Exam = conduct ? "" : score, Final = conduct ? "۲۰" : score,
                     GradeAverage = "۱۷٫۵", Level = conduct ? "" : "۲", OverallAverage = "۱۷٫۸۵",
-                    OverallLevel = "۲", CohortAverage = "۱۷٫۵"
+                    OverallLevel = "۲", CohortAverage = "۱۷٫۵",
+                    Metrics = conduct ? new() : new(){["رتبه"]=(index+2).ToString(),["تراز"]=(5200+lesson*15).ToString(),
+                        ["میانگین مستمر"]="۱۷٫۵",["میانگین برگه"]="۱۶٫۵"},
+                    Details = lesson==0 ? new(){["تعداد غیبت"]="۱",["زمان تاخیر"]="۱۰",["میزان ساعت مطالعه"]="۲۴"} : new()
                 });
             }
         return demo;
@@ -65,15 +69,44 @@ public partial class MainWindow : Window
     private void ExportPdf(object sender, RoutedEventArgs e)
     {
         if (project is null || !CommitEdits()) return;
-        var dialog = new SaveFileDialog { Filter = "کارنامه PDF (*.pdf)|*.pdf", FileName = "کارنامه.pdf" };
+        var data=OutputSheet();
+        if(data is null)return;
+        var dialog = new SaveFileDialog { Filter = "کارنامه PDF (*.pdf)|*.pdf", FileName = OutputName(data)+".pdf" };
         if (dialog.ShowDialog(this) != true) return;
         Run(() =>
         {
-            TemplateReport.Write(project, dialog.FileName);
+            TemplateReport.Write(data, dialog.FileName);
             StatusText.Text = "PDF کارنامه ذخیره شد.";
             if (MessageBox.Show(this, "PDF را باز کنم؟", "کارنامه", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dialog.FileName) { UseShellExecute = true });
         });
+    }
+
+    private ReportProject? OutputSheet()
+    {
+        if(project==null || project.Grades.Count==0)return null;
+        var name=ReportOptions.Sheet(this,project.Grades.Select(r=>r.Sheet).Distinct().ToArray());
+        if(name==null)return null;
+        var copy=project.CopySettings();
+        copy.Grades=project.Grades.Where(r=>r.Sheet==name).ToList();
+        return copy;
+    }
+
+    private static string OutputName(ReportProject data)=>string.Concat(("کارنامه-"+data.Grades[0].Sheet+"-"+TemplateReport.FindTemplate(data.TemplateId).Title)
+        .Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c));
+
+    private void ChooseFields(object sender,RoutedEventArgs e)
+    {
+        if(project!=null && ReportOptions.Fields(this,project)) UpdateStatus("انتخاب فیلدها ذخیره شد.");
+    }
+
+    private void ExportMaster(object sender,RoutedEventArgs e)
+    {
+        if(!CommitEdits())return;
+        var data=OutputSheet(); if(data==null)return;
+        data.TemplateId="master";
+        var dialog=new SaveFileDialog{Filter="Excel (*.xlsx)|*.xlsx",FileName=OutputName(data)+".xlsx"};
+        if(dialog.ShowDialog(this)==true)Run(()=>{ReportTables.MasterWorkbook(data,dialog.FileName); UpdateStatus("اکسل مادر ذخیره شد.");});
     }
 
     private void PreviewReport(object sender, RoutedEventArgs e)
@@ -84,12 +117,22 @@ public partial class MainWindow : Window
         var rows = project.Grades.Where(row => row.Sheet == selected.Sheet && row.SourceRow == selected.SourceRow).ToArray();
         Run(() =>
         {
+            if(project.TemplateId is "dynamic" or "advisor" or "master")
+            {
+                if(ReportOptions.Preview(this,project,project.TemplateId=="master"?project.Grades.Where(r=>r.Sheet==selected.Sheet).ToArray():rows))
+                {
+                    ShowAppearance(project);
+                    UpdateStatus("تنظیمات تأیید شد.");
+                }
+                return;
+            }
             var preview = new ReportPreview(project, rows) { Owner = this };
             if (preview.ShowDialog() != true) return;
             project.FieldOffsets = preview.Draft.FieldOffsets;
             project.ReportFontFamily = preview.Draft.ReportFontFamily;
             project.BoldFinalGrades = preview.Draft.BoldFinalGrades;
             project.BoldStudentResults = preview.Draft.BoldStudentResults;
+            project.FontPoints = preview.Draft.FontPoints;
             ShowAppearance(project);
             UpdateStatus("تنظیمات برای همهٔ کارنامه‌های این پروژه اعمال شد.");
         });
@@ -101,7 +144,13 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) != true || !CanReplaceProject())
             return;
 
-        Run(() => ShowProject(WorkbookImport.Read(dialog.FileName), null));
+        Run(() => {
+            string[] names;
+            using(var workbook=new ClosedXML.Excel.XLWorkbook(dialog.FileName))
+                names=workbook.Worksheets.Select(sheet=>sheet.Name).ToArray();
+            var selected=ReportOptions.Sheet(this,names);
+            if(selected!=null) ShowProject(WorkbookImport.ReadSheet(dialog.FileName,selected),null);
+        });
     }
 
     private void OpenProject(object sender, RoutedEventArgs e)
@@ -149,6 +198,7 @@ public partial class MainWindow : Window
     private void ShowAppearance(ReportProject value)
     {
         loadingAppearance = true;
+        SizePicker.SelectedItem=Math.Clamp(value.FontPoints,8,24);
         var savedFont = string.IsNullOrWhiteSpace(value.ReportFontFamily) ? "B Nazanin" : value.ReportFontFamily;
         FontPicker.ItemsSource = new[] { "B Nazanin", savedFont }.Concat(TemplateReport.FontFamilies)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -168,6 +218,7 @@ public partial class MainWindow : Window
             ? "" : $"فونت «{requested}» نصب نیست. PDF با فونت {resolved} ساخته می‌شود.";
         if (project is null) return;
         project.ReportFontFamily = requested;
+        project.FontPoints=SizePicker.SelectedItem is int size?size:12;
         project.BoldFinalGrades = BoldGrades.IsChecked == true;
         project.BoldStudentResults = BoldResults.IsChecked == true;
     }
@@ -195,6 +246,7 @@ public partial class MainWindow : Window
         NotesPanel.Visibility = value.ImportNotes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         SaveButton.IsEnabled = ExportButton.IsEnabled = true;
         PreviewButton.IsEnabled = value.Grades.Count != 0;
+        FieldsButton.IsEnabled=MasterButton.IsEnabled=PreviewButton.IsEnabled;
         UpdateStatus();
     }
 

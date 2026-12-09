@@ -10,13 +10,16 @@ internal static partial class WorkbookImport
     private static readonly string[] SubjectLists = ["لیست دروس", "فهرست دروس", "نام درس"];
     private static readonly string[] Coefficients = ["ضریب دروس", "ضزیب دروس", "ضریب درس", "ضریب"];
 
-    public static ReportProject Read(string path)
+    public static ReportProject Read(string path) => ReadSheet(path, null);
+
+    internal static ReportProject ReadSheet(string path, string? selected)
     {
         using var workbook = new XLWorkbook(path);
         var project = new ReportProject { WorkbookName = Path.GetFileName(path) };
 
         foreach (var sheet in workbook.Worksheets)
         {
+            if (selected is not null && sheet.Name != selected) continue;
             var lastRow = sheet.LastRowUsed()?.RowNumber() ?? 0;
             var lastColumn = sheet.LastColumnUsed()?.ColumnNumber() ?? 0;
             for (var row = 1; row <= Math.Min(lastRow, 20); row++)
@@ -91,6 +94,32 @@ internal static partial class WorkbookImport
             subjects.Insert(0, new SubjectMapping("انضباط", "", 0, 0, conduct,
                 Find(headers, "میانگین انضباط", "میانگین انصباط"), 0, true, true));
 
+        var metricColumns = new Dictionary<SubjectMapping, Dictionary<string, int>>();
+        var used = new HashSet<int> { first, family, full, classColumn, subjectColumn, coefficientColumn };
+        foreach (var subject in subjects)
+        {
+            var columns = new Dictionary<string, int>();
+            foreach (var name in ReportTables.Metrics)
+            {
+                var column = Find(headers, $"{name} {subject.Name}");
+                if (knownLayout && !subject.UsesConductColumn && subject.Continuous >= 6 &&
+                    subject.Continuous <= 126 && (subject.Continuous - 6) % 10 == 0)
+                    column = subject.Continuous + Array.IndexOf(ReportTables.Metrics, name);
+                if (column > 0) columns[name] = column;
+            }
+            foreach (var h in headers.Where(h => h.Key.EndsWith(" " + subject.Name) && h.Count() == 1))
+            {
+                var key = h.Key[..^(subject.Name.Length + 1)].Trim();
+                if (key.Length > 0) columns.TryAdd(key, h.First());
+            }
+            metricColumns[subject] = columns;
+            used.UnionWith(columns.Values);
+            used.UnionWith(new[] { subject.Final, subject.Exam, subject.Continuous, subject.Level, subject.GradeAverage });
+        }
+        var details = headers.Where(h => h.Key.Length > 0).SelectMany(h => h
+            .Where(c => !used.Contains(c) && !(knownLayout && c >= 6 && c <= 135))
+            .Select(c => (Name: h.Count() == 1 ? h.Key : $"{h.Key} ({c})", Column: c))).ToArray();
+
         for (var row = headerRow + 1; row <= lastRow; row++)
         {
             var student = ReadCell(sheet, row, full);
@@ -100,6 +129,7 @@ internal static partial class WorkbookImport
                 continue;
 
             GradeRow? conductGrade = null;
+            var firstIndex = project.Grades.Count;
             foreach (var subject in subjects)
             {
                 var grade = new GradeRow
@@ -113,6 +143,7 @@ internal static partial class WorkbookImport
                     IsConduct = subject.IsConduct, OverallAverage = ReadCell(sheet, row, overallAverage),
                     OverallLevel = ReadCell(sheet, row, overallLevel), CohortAverage = ReadCell(sheet, row, cohortAverage)
                 };
+                grade.Metrics = metricColumns[subject].ToDictionary(pair => pair.Key, pair => ReadCell(sheet, row, pair.Value));
                 if (grade.IsConductGrade)
                 {
                     if (grade.ConductScore.Length != 0)
@@ -125,6 +156,8 @@ internal static partial class WorkbookImport
             }
             if (conductGrade is not null)
                 project.Grades.Add(conductGrade);
+            if (project.Grades.Count > firstIndex)
+                project.Grades[firstIndex].Details = details.ToDictionary(d => d.Name, d => ReadCell(sheet, row, d.Column));
         }
 
         if (emptyFinals != 0)

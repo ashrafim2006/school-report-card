@@ -8,6 +8,10 @@ public sealed class ReportProject
     public int Version { get; set; } = 1;
     public string WorkbookName { get; set; } = "";
     public string TemplateId { get; set; } = "template-1";
+    public int FontPoints { get; set; } = 12;
+    internal ReportProject CopySettings() => (ReportProject)MemberwiseClone();
+    public Dictionary<string, List<string>> SubjectFields { get; set; } = new();
+    public List<string>? DetailFields { get; set; }
     public string ReportFontFamily { get; set; } = "B Nazanin";
     public bool BoldFinalGrades { get; set; } = true;
     public bool BoldStudentResults { get; set; } = true;
@@ -46,6 +50,8 @@ public sealed record FieldOffset(double X, double Y);
 
 public sealed class GradeRow
 {
+    public Dictionary<string, string> Metrics { get; set; } = new();
+    public Dictionary<string, string> Details { get; set; } = new();
     public string Sheet { get; set; } = "";
     public int SourceRow { get; set; }
     public string Student { get; set; } = "";

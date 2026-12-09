@@ -36,7 +36,8 @@ internal static class TemplateReport
     private static readonly IReadOnlyDictionary<string, LayoutField> FieldMap = Fields.ToDictionary(field => field.Id);
 
     internal static IReadOnlyList<BuiltInTemplate> Templates { get; } =
-        [new("template-1", "قالب شمارهٔ ۱ · یازدهم ریاضی", "Template.pdf")];
+        [new("template-1", "قالب شمارهٔ ۱ · یازدهم ریاضی", "Template.pdf"),
+         new("dynamic", "کارنامهٔ پویا", ""), new("advisor", "کارنامهٔ فردی مشاور", ""), new("master", "کارنامهٔ مادر", "")];
 
     internal static BuiltInTemplate FindTemplate(string? id) =>
         Templates.FirstOrDefault(template => template.Id == id) ?? Templates[0];
@@ -53,6 +54,11 @@ internal static class TemplateReport
 
     public static void Write(ReportProject project, string destination)
     {
+        if (project.TemplateId is "dynamic" or "advisor" or "master")
+        {
+            ReportTables.ExportPdf(project, destination);
+            return;
+        }
         using var asset = OpenAsset(FindTemplate(project.TemplateId).AssetName);
         using var template = PdfReader.Open(asset, PdfDocumentOpenMode.Import);
         using var output = new PdfDocument();
@@ -96,7 +102,7 @@ internal static class TemplateReport
                 var field = FieldMap[id];
                 var offset = project.FieldOffsets.GetValueOrDefault(id);
                 WriteText(context, heavy ? bold : normal, value, field.X + (offset?.X ?? 0),
-                    field.Y + vertical + (offset?.Y ?? 0), field.Width, field.Size);
+                    field.Y + vertical + (offset?.Y ?? 0), field.Width, field.Size * Math.Clamp(project.FontPoints,8,24)/12.0);
             }
 
             void PaintRow(GradeRow row, double dy, bool isConduct)
