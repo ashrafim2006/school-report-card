@@ -1,0 +1,36 @@
+<Window x:Class="SchoolReportCard.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="سامانه تولید کارنامه" Width="1120" Height="710" MinWidth="780" MinHeight="450"
+        FlowDirection="RightToLeft" FontFamily="Segoe UI" FontSize="14" Background="#F1F4F7">
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+            <TextBlock Text="سامانه تولید کارنامه" FontSize="28" FontWeight="Bold" Foreground="#183247" />
+            <WrapPanel Margin="0,14,0,12">
+                <Button Content="ورود اکسل" Padding="12,6" Margin="0,0,8,0" Click="ImportWorkbook" />
+                <Button Content="باز کردن پروژه" Padding="12,6" Margin="0,0,8,0" Click="OpenProject" />
+                <Button x:Name="SaveButton" Content="ذخیره پروژه" Padding="12,6" Margin="0,0,8,0" IsEnabled="False" Click="SaveProject" />
+                <Button x:Name="TemplateButton" Content="انتخاب قالب PDF" Padding="12,6" IsEnabled="False" Click="SelectTemplate" />
+            </WrapPanel>
+            <TextBlock x:Name="StatusText" Text="یک فایل اکسل یا پروندهٔ ذخیره‌شده را باز کنید." TextWrapping="Wrap" />
+        </StackPanel>
+        <Expander x:Name="NotesPanel" Header="موارد نیازمند بازبینی" DockPanel.Dock="Bottom" Margin="0,12,0,0" Visibility="Collapsed">
+            <ListBox x:Name="NotesList" MaxHeight="120" />
+        </Expander>
+        <DataGrid x:Name="GradesGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                  EnableRowVirtualization="True" HeadersVisibility="Column" RowHeight="31">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="دانش‌آموز" Binding="{Binding Student}" IsReadOnly="True" Width="2*" />
+                <DataGridTextColumn Header="برگه" Binding="{Binding Sheet}" IsReadOnly="True" Width="*" />
+                <DataGridTextColumn Header="کلاس" Binding="{Binding ClassName}" IsReadOnly="True" Width="*" />
+                <DataGridTextColumn Header="درس" Binding="{Binding Subject}" IsReadOnly="True" Width="1.5*" />
+                <DataGridTextColumn Header="ضریب" Binding="{Binding Coefficient}" Width="*" />
+                <DataGridTextColumn Header="مستمر" Binding="{Binding Continuous}" Width="*" />
+                <DataGridTextColumn Header="پایانی" Binding="{Binding Exam}" Width="*" />
+                <DataGridTextColumn Header="نمره کلی" Binding="{Binding Final}" Width="*" />
+                <DataGridTextColumn Header="میانگین پایه" Binding="{Binding GradeAverage}" Width="*" />
+                <DataGridTextColumn Header="سطح" Binding="{Binding Level}" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>
