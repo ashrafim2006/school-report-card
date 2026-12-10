@@ -1,44 +1,64 @@
 <Window x:Class="SchoolReportCard.ReportPreview"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="پیش‌نمایش و تنظیم کارنامه" Width="1050" Height="850" MinWidth="720" MinHeight="550"
+        Title="پیش‌نمایش و تنظیم کارنامه" Width="1100" Height="860" MinWidth="760" MinHeight="580"
         WindowStartupLocation="CenterOwner" FlowDirection="RightToLeft" FontFamily="Segoe UI" FontSize="14"
-        Background="#F1F4F7">
+        Background="{StaticResource AppBackground}">
     <Grid Margin="18">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="270" />
+            <ColumnDefinition Width="300" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
-        <DockPanel Margin="0,0,14,0">
-            <WrapPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
-                <Button Content="تأیید برای همه" Padding="12,6" Margin="0,0,6,0" IsDefault="True" Click="Confirm" />
-                <Button Content="انصراف" Padding="12,6" IsCancel="True" />
-            </WrapPanel>
-            <StackPanel>
-                <TextBlock Text="تنظیم فرم کارنامه" FontSize="23" FontWeight="Bold" Margin="0,0,0,10" />
-                <TextBlock x:Name="StudentName" TextWrapping="Wrap" Margin="0,0,0,14" />
-                <Label Content="فیلد قابل جابه‌جایی" Target="{Binding ElementName=FieldPicker}" />
-                <ComboBox x:Name="FieldPicker" DisplayMemberPath="Title" SelectionChanged="FieldChanged" />
-                <TextBlock Text="فیلد را انتخاب کن و روی جای جدید در صفحه کلیک کن. برای ستون‌ها، جای ردیف اول را تنظیم کن." TextWrapping="Wrap" Margin="0,8,0,12" />
-                <Button Content="بازنشانی جای همین فیلد" HorizontalAlignment="Right" Padding="8,4" Click="ResetField" />
-                <Label Content="فونت PDF" Target="{Binding ElementName=FontPicker}" Margin="0,14,0,0" />
-                <ComboBox x:Name="FontPicker" SelectionChanged="AppearanceChanged" />
-                <Label Content="اندازهٔ قلم (پوینت)" Target="{Binding ElementName=SizePicker}" />
-                <ComboBox x:Name="SizePicker" SelectionChanged="AppearanceChanged" />
-                <Label Content="نمایش ممیز" Target="{Binding ElementName=DecimalPicker}" />
-                <ComboBox x:Name="DecimalPicker" DisplayMemberPath="Label" SelectedValuePath="Value" SelectionChanged="AppearanceChanged" />
-                <TextBlock x:Name="FontNotice" TextWrapping="Wrap" Margin="0,4" />
-                <CheckBox x:Name="BoldGrades" Content="نمرهٔ کلی پررنگ" Margin="0,5" Checked="AppearanceChanged" Unchecked="AppearanceChanged" />
-                <CheckBox x:Name="BoldResults" Content="معدل و سطح دانش‌آموز پررنگ" Margin="0,5" Checked="AppearanceChanged" Unchecked="AppearanceChanged" />
-            </StackPanel>
-        </DockPanel>
-        <Border Grid.Column="1" Background="#DEE5EB" Padding="7">
+
+        <!-- Sidebar Controls Card -->
+        <Border Background="{StaticResource CardBackground}" BorderBrush="{StaticResource CardBorder}"
+                BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,16,0">
+            <DockPanel>
+                <WrapPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                    <Button Content="تأیید برای همه" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" IsDefault="True" Click="Confirm" />
+                    <Button Content="انصراف" IsCancel="True" />
+                </WrapPanel>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="تنظیم فرم کارنامه" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" Margin="0,0,0,6" />
+                        <Border Background="#F1F5F9" CornerRadius="6" Padding="10,6" Margin="0,0,0,14">
+                            <TextBlock x:Name="StudentName" TextWrapping="Wrap" Foreground="{StaticResource TextSecondary}" FontSize="13" />
+                        </Border>
+
+                        <TextBlock Text="چیدمان فیلدها" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" Margin="0,0,0,6" />
+                        <Label Content="فیلد قابل جابه‌جایی" Target="{Binding ElementName=FieldPicker}" />
+                        <ComboBox x:Name="FieldPicker" DisplayMemberPath="Title" SelectionChanged="FieldChanged" Margin="0,2,0,6" />
+                        <TextBlock Text="فیلد را انتخاب کنید و روی جای جدید در صفحه کلیک کنید. برای ستون‌ها، جای ردیف اول را تنظیم کنید."
+                                   TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource TextSecondary}" Margin="0,2,0,10" />
+                        <Button Content="بازنشانی جای همین فیلد" HorizontalAlignment="Right" Padding="10,5" Click="ResetField" />
+
+                        <Border Height="1" Background="#E2E8F0" Margin="0,16" />
+
+                        <TextBlock Text="ظاهر و فونت" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" Margin="0,0,0,6" />
+                        <Label Content="فونت PDF" Target="{Binding ElementName=FontPicker}" />
+                        <ComboBox x:Name="FontPicker" SelectionChanged="AppearanceChanged" Margin="0,2,0,8" />
+                        <Label Content="اندازهٔ قلم (پوینت)" Target="{Binding ElementName=SizePicker}" />
+                        <ComboBox x:Name="SizePicker" SelectionChanged="AppearanceChanged" Margin="0,2,0,8" />
+                        <Label Content="نمایش ممیز" Target="{Binding ElementName=DecimalPicker}" />
+                        <ComboBox x:Name="DecimalPicker" DisplayMemberPath="Label" SelectedValuePath="Value" SelectionChanged="AppearanceChanged" Margin="0,2,0,6" />
+                        <TextBlock x:Name="FontNotice" TextWrapping="Wrap" FontSize="12.5" Foreground="#B45309" Margin="0,4" />
+
+                        <CheckBox x:Name="BoldGrades" Content="نمرهٔ کلی پررنگ" Margin="0,8,0,6" Checked="AppearanceChanged" Unchecked="AppearanceChanged" />
+                        <CheckBox x:Name="BoldResults" Content="معدل و سطح دانش‌آموز پررنگ" Margin="0,4,0,4" Checked="AppearanceChanged" Unchecked="AppearanceChanged" />
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- Preview Canvas Frame -->
+        <Border Grid.Column="1" Background="#E2E8F0" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="10" Padding="12">
             <Viewbox Stretch="Uniform" FlowDirection="LeftToRight">
                 <Grid x:Name="Page" Background="White" MouseLeftButtonDown="PlaceField" Cursor="Cross">
                     <Image x:Name="Backdrop" Stretch="Fill" IsHitTestVisible="False" />
                     <Image x:Name="Overlay" Stretch="Fill" IsHitTestVisible="False" />
                     <Canvas IsHitTestVisible="False">
-                        <Ellipse x:Name="Marker" Width="24" Height="24" Stroke="#1475D1" StrokeThickness="3" />
+                        <Ellipse x:Name="Marker" Width="24" Height="24" Stroke="#0F766E" StrokeThickness="3" />
                     </Canvas>
                 </Grid>
             </Viewbox>

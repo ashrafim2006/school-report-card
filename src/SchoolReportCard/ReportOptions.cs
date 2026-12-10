@@ -75,13 +75,16 @@ internal static class ReportOptions
 
     private static Window Dialog(Window owner,string title,UIElement content,double width,double height)
     {
-        var panel=new DockPanel{Margin=new Thickness(16)};
+        var panel=new DockPanel{Margin=new Thickness(18)};
         var window=new Window {Owner=owner,Title=title,Width=width,Height=height,FlowDirection=FlowDirection.RightToLeft,
+            FontFamily=new System.Windows.Media.FontFamily("Segoe UI"),FontSize=14,
+            Background=Application.Current?.TryFindResource("AppBackground") as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.WhiteSmoke,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=panel};
-        var buttons=new WrapPanel{Margin=new Thickness(0,8,0,0)};
-        var ok=new Button{Content="تأیید",Padding=new Thickness(16,5,16,5),IsDefault=true};
+        var buttons=new WrapPanel{Margin=new Thickness(0,14,0,0)};
+        var ok=new Button{Content="تأیید",IsDefault=true,Margin=new Thickness(0,0,8,0)};
+        if (Application.Current?.TryFindResource("PrimaryButton") is Style primaryStyle) ok.Style=primaryStyle;
         ok.Click+=(_,_)=>window.DialogResult=true;
-        buttons.Children.Add(ok); buttons.Children.Add(new Button{Content="انصراف",IsCancel=true,Padding=new Thickness(12,5,12,5)});
+        buttons.Children.Add(ok); buttons.Children.Add(new Button{Content="انصراف",IsCancel=true});
         DockPanel.SetDock(buttons,Dock.Bottom); panel.Children.Add(buttons); panel.Children.Add(content);
         return window;
     }
