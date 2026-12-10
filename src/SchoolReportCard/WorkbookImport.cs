@@ -58,8 +58,14 @@ internal static partial class WorkbookImport
         var overallAverage = Find(headers, "معدل دانش آموز");
         var overallLevel = Find(headers, "سطح دانش آموز");
         var cohortAverage = Find(headers, "میانگین پایه");
-        // The supplied workbook has ten columns per subject and a separate conduct block.
-        var knownLayout = subjectColumn == 168 && conduct == 137 && sheet.Cell(headerRow, 6).HasFormula;
+        // Both sample workbooks have thirteen blocks of ten columns and a separate conduct block.
+        var firstLessonColumn = (subjectColumn, conduct) switch
+        {
+            (168, 137) when sheet.Cell(headerRow, 6).HasFormula => 6,
+            (157, 138) when sheet.Cell(headerRow, 8).HasFormula => 8,
+            _ => 0
+        };
+        const int lessonColumns = 13 * 10;
         var subjects = new List<SubjectMapping>();
 
         var emptyFinals = 0;
@@ -77,9 +83,9 @@ internal static partial class WorkbookImport
                 Find(headers, $"سطح {subject}"), Normalize(subject) == "انضباط");
 
             var slot = row - headerRow - 1;
-            if (knownLayout && slot is >= 0 and < 13)
+            if (firstLessonColumn != 0 && slot is >= 0 and < 13)
             {
-                var start = 6 + slot * 10;
+                var start = firstLessonColumn + slot * 10;
                 mapping = mapping with { Continuous = start, Exam = start + 1, Final = start + 2,
                     Level = start + 5, GradeAverage = start + 9 };
             }
@@ -102,8 +108,8 @@ internal static partial class WorkbookImport
             foreach (var name in ReportTables.Metrics)
             {
                 var column = Find(headers, $"{name} {subject.Name}");
-                if (knownLayout && !subject.UsesConductColumn && subject.Continuous >= 6 &&
-                    subject.Continuous <= 126 && (subject.Continuous - 6) % 10 == 0)
+                if (firstLessonColumn != 0 && !subject.UsesConductColumn && subject.Continuous >= firstLessonColumn &&
+                    subject.Continuous < firstLessonColumn + lessonColumns && (subject.Continuous - firstLessonColumn) % 10 == 0)
                     column = subject.Continuous + Array.IndexOf(ReportTables.Metrics, name);
                 if (column > 0) columns[name] = column;
             }
@@ -117,7 +123,7 @@ internal static partial class WorkbookImport
             used.UnionWith(new[] { subject.Final, subject.Exam, subject.Continuous, subject.Level, subject.GradeAverage });
         }
         var details = headers.Where(h => h.Key.Length > 0).SelectMany(h => h
-            .Where(c => !used.Contains(c) && !(knownLayout && c >= 6 && c <= 135))
+            .Where(c => !used.Contains(c) && !(firstLessonColumn != 0 && c >= firstLessonColumn && c < firstLessonColumn + lessonColumns))
             .Select(c => (Name: h.Count() == 1 ? h.Key : $"{h.Key} ({c})", Column: c))).ToArray();
 
         for (var row = headerRow + 1; row <= lastRow; row++)
