@@ -49,6 +49,7 @@ internal static class ReportTables
         var doc = new FlowDocument { PageWidth=width, PageHeight=height, PagePadding=new Thickness(38),
             ColumnWidth=width, FlowDirection=FlowDirection.RightToLeft, FontFamily=TemplateReport.ReportFont(p.ReportFontFamily),
             FontSize=Math.Clamp(p.FontPoints,8,24)*96.0/72, TextAlignment=TextAlignment.Right };
+        NumberSubstitution.SetSubstitution(doc, NumberSubstitutionMethod.European);
         var groups=rows.GroupBy(r => (r.Sheet,r.SourceRow)).Select(g=>g.ToArray()).ToArray();
         if (groups.Length==0) throw new InvalidDataException("داده‌ای برای گزارش وجود ندارد.");
         void Heading(string text, bool page=false, bool large=false)

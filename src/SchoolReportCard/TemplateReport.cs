@@ -59,7 +59,10 @@ internal static class TemplateReport
             .Replace('\u066b', '.');
 
     private static readonly System.Text.RegularExpressions.Regex DecimalNumber =
-        new(@"^\s*[+\-\u2212]?\p{Nd}+(?:[.\u066b/]\p{Nd}+|[,\u060c]\p{Nd}{1,2})\s*$");
+        new(@"^\s*[+\-\u2212]?\p{Nd}+(?:[.\u066b/]\p{Nd}+|[,\u060c]\p{Nd}{1,2})?\s*$");
+
+    private static readonly NumberSubstitution KeepSeparators =
+        new(NumberCultureSource.Text, null, NumberSubstitutionMethod.European);
 
     internal static string FormatDecimal(string value, DecimalDisplay display, bool allowSlash = false)
     {
@@ -67,8 +70,18 @@ internal static class TemplateReport
         if ((!allowSlash && value.Contains('/')) || !DecimalNumber.IsMatch(value))
             return value.Replace('\u066b', separator);
 
-        return value.Replace('\u066b', separator).Replace('.', separator).Replace(',', separator)
+        var formatted = value.Replace('\u066b', separator).Replace('.', separator).Replace(',', separator)
             .Replace('\u060c', separator).Replace('/', separator);
+        return string.Create(formatted.Length, formatted, (target, source) =>
+        {
+            for (var index = 0; index < source.Length; index++)
+                target[index] = source[index] switch
+                {
+                    >= '0' and <= '9' => (char)('۰' + source[index] - '0'),
+                    >= '٠' and <= '٩' => (char)('۰' + source[index] - '٠'),
+                    var symbol => symbol
+                };
+        });
     }
 
     public static Stream OpenAsset(string name) => typeof(TemplateReport).Assembly
@@ -166,10 +179,11 @@ internal static class TemplateReport
         if (string.IsNullOrWhiteSpace(value)) return;
         value = PrintableText(value);
         var culture = CultureInfo.GetCultureInfo("fa-IR");
-        var text = new FormattedText(value, culture, FlowDirection.RightToLeft, typeface, size, Brushes.Black, 2);
+        var text = new FormattedText(value, culture, FlowDirection.RightToLeft, typeface, size, Brushes.Black,
+            KeepSeparators, TextFormattingMode.Ideal, 2);
         if (text.Width > width)
             text = new FormattedText(value, culture, FlowDirection.RightToLeft, typeface,
-                Math.Max(12, size * width / text.Width * 0.96), Brushes.Black, 2);
+                Math.Max(12, size * width / text.Width * 0.96), Brushes.Black, KeepSeparators, TextFormattingMode.Ideal, 2);
         text.TextAlignment = TextAlignment.Center;
         text.MaxTextWidth = width;
         text.MaxLineCount = 2;
