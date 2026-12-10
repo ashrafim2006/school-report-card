@@ -52,10 +52,11 @@ internal static class TemplateReport
     internal static FontFamily ReportFont(string? requested) =>
         new($"{ResolveFont(requested)}, Tahoma, Segoe UI, Global User Interface");
 
-    // Some Persian fonts draw the combining hamza in the ezafe as a box.
+    // Use glyphs supported by Persian report fonts for the ezafe and decimal point.
     internal static string PrintableText(string value) =>
         value.Replace("ه\u0654", "ه\u200cی", StringComparison.Ordinal)
-            .Replace("ۀ", "ه\u200cی", StringComparison.Ordinal);
+            .Replace("ۀ", "ه\u200cی", StringComparison.Ordinal)
+            .Replace('\u066b', '.');
 
     public static Stream OpenAsset(string name) => typeof(TemplateReport).Assembly
         .GetManifestResourceStream($"SchoolReportCard.{name}") ?? throw new InvalidDataException(name);
