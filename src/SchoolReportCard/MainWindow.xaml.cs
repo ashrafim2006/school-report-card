@@ -8,19 +8,17 @@ namespace SchoolReportCard;
 public partial class MainWindow : Window
 {
     private const string ProjectFilter = "پرونده کارنامه (*.reportcard)|*.reportcard";
+    private const string AllClassesLabel = "همهٔ کلاس‌ها";
     private ReportProject? project;
     private string? projectPath;
     private string? savedSnapshot;
-    private bool loadingAppearance = true;
+    private bool updatingFilter;
 
     public MainWindow()
     {
         InitializeComponent();
         TemplatePicker.ItemsSource = TemplateReport.Templates;
         TemplatePicker.SelectedIndex = 0;
-        SizePicker.ItemsSource=Enumerable.Range(8,17).ToArray();
-        DecimalPicker.ItemsSource = ReportOptions.DecimalChoices;
-        ShowAppearance(new ReportProject());
     }
 
     private void DownloadWorkbook(object sender, RoutedEventArgs e)
@@ -70,14 +68,54 @@ public partial class MainWindow : Window
     private void ExportPdf(object sender, RoutedEventArgs e)
     {
         if (project is null || !CommitEdits()) return;
-        var data=OutputSheet();
-        if(data is null)return;
-        var dialog = new SaveFileDialog { Filter = "کارنامه PDF (*.pdf)|*.pdf", FileName = OutputName(data)+".pdf" };
+        var data = OutputSheet();
+        if (data is null || data.Grades.Count == 0) return;
+
+        var confirmed = Run(() =>
+        {
+            if (data.TemplateId is "dynamic" or "advisor" or "master")
+            {
+                var selected = GradesGrid.SelectedItem as GradeRow ?? data.Grades[0];
+                var previewRows = data.TemplateId == "master"
+                    ? data.Grades.ToArray()
+                    : data.Grades.Where(r => r.Sheet == selected.Sheet && r.SourceRow == selected.SourceRow).ToArray();
+                if (!ReportOptions.Preview(this, project, previewRows))
+                    throw new OperationCanceledException();
+                data.FontPoints = project.FontPoints;
+                data.LessonFields = project.LessonFields;
+                data.DetailFields = project.DetailFields;
+                data.DecimalDisplay = project.DecimalDisplay;
+                return;
+            }
+
+            var target = GradesGrid.SelectedItem as GradeRow ?? data.Grades[0];
+            var rows = data.Grades.Where(row => row.Sheet == target.Sheet && row.SourceRow == target.SourceRow).ToArray();
+            var preview = new ReportPreview(project, rows) { Owner = this };
+            if (preview.ShowDialog() != true)
+                throw new OperationCanceledException();
+
+            project.FieldOffsets = preview.Draft.FieldOffsets;
+            project.ReportFontFamily = preview.Draft.ReportFontFamily;
+            project.BoldFinalGrades = preview.Draft.BoldFinalGrades;
+            project.BoldStudentResults = preview.Draft.BoldStudentResults;
+            project.FontPoints = preview.Draft.FontPoints;
+            project.DecimalDisplay = preview.Draft.DecimalDisplay;
+
+            data.FieldOffsets = project.FieldOffsets;
+            data.ReportFontFamily = project.ReportFontFamily;
+            data.BoldFinalGrades = project.BoldFinalGrades;
+            data.BoldStudentResults = project.BoldStudentResults;
+            data.FontPoints = project.FontPoints;
+            data.DecimalDisplay = project.DecimalDisplay;
+        });
+        if (!confirmed) return;
+
+        var dialog = new SaveFileDialog { Filter = "کارنامه PDF (*.pdf)|*.pdf", FileName = OutputName(data) + ".pdf" };
         if (dialog.ShowDialog(this) != true) return;
         Run(() =>
         {
             TemplateReport.Write(data, dialog.FileName);
-            StatusText.Text = "PDF کارنامه ذخیره شد.";
+            UpdateStatus("• PDF کارنامه ذخیره شد.");
             if (MessageBox.Show(this, "PDF را باز کنم؟", "کارنامه", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dialog.FileName) { UseShellExecute = true });
         });
@@ -99,36 +137,6 @@ public partial class MainWindow : Window
     private void ChooseFields(object sender,RoutedEventArgs e)
     {
         if(project!=null && ReportOptions.Fields(this,project)) UpdateStatus("انتخاب فیلدها ذخیره شد.");
-    }
-
-    private void PreviewReport(object sender, RoutedEventArgs e)
-    {
-        if (project is null || !CommitEdits()) return;
-        var selected = GradesGrid.SelectedItem as GradeRow ?? project.Grades.FirstOrDefault();
-        if (selected is null) return;
-        var rows = project.Grades.Where(row => row.Sheet == selected.Sheet && row.SourceRow == selected.SourceRow).ToArray();
-        Run(() =>
-        {
-            if(project.TemplateId is "dynamic" or "advisor" or "master")
-            {
-                if(ReportOptions.Preview(this,project,project.TemplateId=="master"?project.Grades.Where(r=>r.Sheet==selected.Sheet).ToArray():rows))
-                {
-                    ShowAppearance(project);
-                    UpdateStatus("تنظیمات تأیید شد.");
-                }
-                return;
-            }
-            var preview = new ReportPreview(project, rows) { Owner = this };
-            if (preview.ShowDialog() != true) return;
-            project.FieldOffsets = preview.Draft.FieldOffsets;
-            project.ReportFontFamily = preview.Draft.ReportFontFamily;
-            project.BoldFinalGrades = preview.Draft.BoldFinalGrades;
-            project.BoldStudentResults = preview.Draft.BoldStudentResults;
-            project.FontPoints = preview.Draft.FontPoints;
-            project.DecimalDisplay = preview.Draft.DecimalDisplay;
-            ShowAppearance(project);
-            UpdateStatus("تنظیمات برای همهٔ کارنامه‌های این پروژه اعمال شد.");
-        });
     }
 
     private void ImportWorkbook(object sender, RoutedEventArgs e)
@@ -188,36 +196,6 @@ public partial class MainWindow : Window
         UpdateStatus();
     }
 
-    private void ShowAppearance(ReportProject value)
-    {
-        loadingAppearance = true;
-        SizePicker.SelectedItem=Math.Clamp(value.FontPoints,8,24);
-        DecimalPicker.SelectedValue = value.DecimalDisplay;
-        var savedFont = string.IsNullOrWhiteSpace(value.ReportFontFamily) ? "B Nazanin" : value.ReportFontFamily;
-        FontPicker.ItemsSource = new[] { "B Nazanin", savedFont }.Concat(TemplateReport.FontFamilies)
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        FontPicker.SelectedItem = FontPicker.Items.Cast<string>()
-            .First(name => string.Equals(name, savedFont, StringComparison.OrdinalIgnoreCase));
-        BoldGrades.IsChecked = value.BoldFinalGrades;
-        BoldResults.IsChecked = value.BoldStudentResults;
-        loadingAppearance = false;
-        ReportAppearanceChanged(this, new RoutedEventArgs());
-    }
-
-    private void ReportAppearanceChanged(object sender, RoutedEventArgs e)
-    {
-        if (loadingAppearance || FontPicker.SelectedItem is not string requested) return;
-        var resolved = TemplateReport.ResolveFont(requested);
-        FontNotice.Text = string.Equals(resolved, requested, StringComparison.OrdinalIgnoreCase)
-            ? "" : $"فونت «{requested}» نصب نیست. PDF با فونت {resolved} ساخته می‌شود.";
-        if (project is null) return;
-        project.ReportFontFamily = requested;
-        project.FontPoints=SizePicker.SelectedItem is int size?size:12;
-        project.DecimalDisplay = ReportOptions.DecimalValue(DecimalPicker);
-        project.BoldFinalGrades = BoldGrades.IsChecked == true;
-        project.BoldStudentResults = BoldResults.IsChecked == true;
-    }
-
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         e.Cancel = !CanReplaceProject();
@@ -231,18 +209,58 @@ public partial class MainWindow : Window
         var templateId = path is null ? TemplatePicker.SelectedValue as string : value.TemplateId;
         value.TemplateId = TemplateReport.FindTemplate(templateId).Id;
         TemplatePicker.SelectedValue = value.TemplateId;
-        if (path is null)
-            ReportAppearanceChanged(this, new RoutedEventArgs());
-        else
-            ShowAppearance(value);
         savedSnapshot = path is null ? null : Snapshot();
-        GradesGrid.ItemsSource = value.Grades;
+        PopulateClassFilter(value);
+        ApplyFilter();
         NotesList.ItemsSource = value.ImportNotes;
         NotesPanel.Visibility = value.ImportNotes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         SaveButton.IsEnabled = ExportButton.IsEnabled = true;
-        PreviewButton.IsEnabled = value.Grades.Count != 0;
-        FieldsButton.IsEnabled=PreviewButton.IsEnabled;
+        FieldsButton.IsEnabled = value.Grades.Count != 0;
+        ClassFilter.IsEnabled = value.Grades.Count != 0;
         UpdateStatus();
+    }
+
+    private void PopulateClassFilter(ReportProject value)
+    {
+        updatingFilter = true;
+        var classes = value.Grades.Select(g => g.ClassName)
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Distinct()
+            .OrderBy(c => c)
+            .Prepend(AllClassesLabel)
+            .ToArray();
+        ClassFilter.ItemsSource = classes;
+        ClassFilter.SelectedIndex = 0;
+        SearchBox.Text = "";
+        updatingFilter = false;
+    }
+
+    private void FilterChanged(object sender, EventArgs e)
+    {
+        if (!updatingFilter) ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        if (project is null)
+        {
+            GradesGrid.ItemsSource = null;
+            FilterCountText.Text = "بدون داده";
+            return;
+        }
+
+        var query = SearchBox.Text.Trim();
+        var selectedClass = ClassFilter.SelectedItem as string;
+        var filtered = project.Grades.Where(r =>
+            (string.IsNullOrEmpty(selectedClass) || selectedClass == AllClassesLabel || r.ClassName == selectedClass) &&
+            (string.IsNullOrEmpty(query) ||
+             r.Student.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+             r.Subject.Contains(query, StringComparison.CurrentCultureIgnoreCase)))
+            .ToList();
+
+        GradesGrid.ItemsSource = filtered;
+        var studentCount = filtered.Select(r => (r.Sheet, r.SourceRow)).Distinct().Count();
+        FilterCountText.Text = $"نمایش {filtered.Count} ردیف ({studentCount} دانش‌آموز)";
     }
 
     private void UpdateStatus(string message = "")
@@ -280,6 +298,10 @@ public partial class MainWindow : Window
         {
             action();
             return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
         }
         catch (Exception exception)
         {

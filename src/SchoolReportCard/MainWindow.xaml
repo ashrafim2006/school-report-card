@@ -5,7 +5,7 @@
         FlowDirection="RightToLeft" FontFamily="Segoe UI" FontSize="14" Background="{StaticResource AppBackground}">
     <DockPanel Margin="22">
         <!-- Header & Toolbar -->
-        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
             <DockPanel Margin="0,0,0,14">
                 <Border DockPanel.Dock="Left" Background="#ECFEFF" BorderBrush="#A5F3FC" BorderThickness="1"
                         CornerRadius="8" Padding="12,6" VerticalAlignment="Center" MaxWidth="480">
@@ -20,46 +20,42 @@
 
             <!-- Action Toolbar Card -->
             <Border Background="{StaticResource CardBackground}" BorderBrush="{StaticResource CardBorder}"
-                    BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
-                <WrapPanel VerticalAlignment="Center">
-                    <Button Content="ورود اکسل" Style="{StaticResource PrimaryButton}" Margin="0,2,8,2" Click="ImportWorkbook" />
-                    <Button Content="باز کردن پروژه" Margin="0,2,8,2" Click="OpenProject" />
-                    <Button x:Name="SaveButton" Content="ذخیره پروژه" Margin="0,2,8,2" IsEnabled="False" Click="SaveProject" />
-                    <Button Content="دانلود اکسل نمونه" Margin="0,2,8,2" Click="DownloadWorkbook" />
-                    <Button Content="باز کردن نمونهٔ نمایشی" Margin="0,2,14,2" Click="OpenDemo" />
+                    BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,0,10">
+                <DockPanel>
+                    <WrapPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                        <Label Content="قالب:" Target="{Binding ElementName=TemplatePicker}" Margin="0,2,4,2" />
+                        <ComboBox x:Name="TemplatePicker" MinWidth="180" DisplayMemberPath="Title" SelectedValuePath="Id"
+                                  SelectionChanged="TemplateChanged" Margin="0,2,8,2" />
+                        <Button x:Name="FieldsButton" Content="انتخاب فیلدها" Margin="0,2,8,2" IsEnabled="False" Click="ChooseFields" />
+                        <Button x:Name="ExportButton" Content="پیش‌نمایش و خروجی PDF" Style="{StaticResource PrimaryButton}" Margin="0,2,0,2" IsEnabled="False" Click="ExportPdf" />
+                    </WrapPanel>
 
-                    <Border Width="1" Height="26" Background="#E2E8F0" Margin="0,2,14,2" VerticalAlignment="Center" />
-
-                    <Label Content="قالب:" Target="{Binding ElementName=TemplatePicker}" Margin="0,2,4,2" />
-                    <ComboBox x:Name="TemplatePicker" MinWidth="185" DisplayMemberPath="Title" SelectedValuePath="Id"
-                              SelectionChanged="TemplateChanged" Margin="0,2,10,2" />
-                    <Button x:Name="ExportButton" Content="خروجی PDF" Style="{StaticResource PrimaryButton}" Margin="0,2,8,2" IsEnabled="False" Click="ExportPdf" />
-                    <Button x:Name="PreviewButton" Content="پیش‌نمایش و اصلاح فرم" Margin="0,2,8,2" IsEnabled="False" Click="PreviewReport" />
-                    <Button x:Name="FieldsButton" Content="انتخاب فیلدهای خروجی" Margin="0,2,0,2" IsEnabled="False" Click="ChooseFields" />
-                </WrapPanel>
+                    <WrapPanel VerticalAlignment="Center">
+                        <Button Content="ورود اکسل" Style="{StaticResource PrimaryButton}" Margin="0,2,8,2" Click="ImportWorkbook" />
+                        <Button Content="باز کردن پروژه" Margin="0,2,8,2" Click="OpenProject" />
+                        <Button x:Name="SaveButton" Content="ذخیره پروژه" Margin="0,2,12,2" IsEnabled="False" Click="SaveProject" />
+                        <Border Width="1" Height="24" Background="#E2E8F0" Margin="0,2,12,2" VerticalAlignment="Center" />
+                        <Button Content="اکسل نمونه" Margin="0,2,8,2" Click="DownloadWorkbook" />
+                        <Button Content="نمونهٔ نمایشی" Margin="0,2,0,2" Click="OpenDemo" />
+                    </WrapPanel>
+                </DockPanel>
             </Border>
 
-            <!-- Appearance Settings Card -->
+            <!-- Search & Filter Bar -->
             <Border Background="{StaticResource CardBackground}" BorderBrush="{StaticResource CardBorder}"
-                    BorderThickness="1" CornerRadius="10" Padding="14,8">
-                <Expander Header="تنظیمات فونت، ممیز و ضخامت متن کارنامه" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}">
-                    <StackPanel Margin="0,10,0,4">
-                        <WrapPanel VerticalAlignment="Center">
-                            <Label Content="فونت PDF:" Target="{Binding ElementName=FontPicker}" Margin="0,2,4,2" />
-                            <ComboBox x:Name="FontPicker" MinWidth="165" MaxHeight="34" SelectionChanged="ReportAppearanceChanged" Margin="0,2,14,2" />
-                            <Label Content="اندازه (پوینت):" Target="{Binding ElementName=SizePicker}" Margin="0,2,4,2" />
-                            <ComboBox x:Name="SizePicker" MinWidth="64" SelectionChanged="ReportAppearanceChanged" Margin="0,2,14,2" />
-                            <Label Content="نمایش ممیز:" Target="{Binding ElementName=DecimalPicker}" Margin="0,2,4,2" />
-                            <ComboBox x:Name="DecimalPicker" MinWidth="125" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                      SelectionChanged="ReportAppearanceChanged" Margin="0,2,18,2" />
-                            <CheckBox x:Name="BoldGrades" Content="نمرهٔ کلی پررنگ" Margin="0,2,16,2"
-                                      IsChecked="True" Checked="ReportAppearanceChanged" Unchecked="ReportAppearanceChanged" />
-                            <CheckBox x:Name="BoldResults" Content="معدل و سطح دانش‌آموز پررنگ" Margin="0,2,0,2"
-                                      IsChecked="True" Checked="ReportAppearanceChanged" Unchecked="ReportAppearanceChanged" />
-                        </WrapPanel>
-                        <TextBlock x:Name="FontNotice" Margin="0,6,0,0" FontSize="12.5" FontWeight="Normal" Foreground="#B45309" TextWrapping="Wrap" />
+                    BorderThickness="1" CornerRadius="10" Padding="12,8">
+                <DockPanel>
+                    <TextBlock x:Name="FilterCountText" DockPanel.Dock="Left" VerticalAlignment="Center"
+                               Foreground="{StaticResource TextSecondary}" FontSize="13" Text="بدون داده" Margin="8,0,0,0" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Label Content="جستجو:" Target="{Binding ElementName=SearchBox}" Margin="0,0,4,0" />
+                        <TextBox x:Name="SearchBox" Width="240" Height="32" Padding="8,5" VerticalContentAlignment="Center"
+                                 BorderBrush="#CBD5E1" BorderThickness="1" TextChanged="FilterChanged"
+                                 ToolTip="جستجو بر اساس نام دانش‌آموز یا نام درس" Margin="0,0,14,0" />
+                        <Label Content="کلاس:" Target="{Binding ElementName=ClassFilter}" Margin="0,0,4,0" />
+                        <ComboBox x:Name="ClassFilter" MinWidth="150" SelectionChanged="FilterChanged" IsEnabled="False" />
                     </StackPanel>
-                </Expander>
+                </DockPanel>
             </Border>
         </StackPanel>
 
