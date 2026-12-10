@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace SchoolReportCard;
 
@@ -11,7 +12,11 @@ public sealed class ReportProject
     public int FontPoints { get; set; } = 12;
     public DecimalDisplay DecimalDisplay { get; set; } = DecimalDisplay.Point;
     internal ReportProject CopySettings() => (ReportProject)MemberwiseClone();
-    public Dictionary<string, List<string>> SubjectFields { get; set; } = new();
+    public List<string>? LessonFields { get; set; }
+    // Older projects saved a separate selection for every lesson.
+    [JsonPropertyName("SubjectFields")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, List<string>>? LegacySubjectFields { get; set; }
     public List<string>? DetailFields { get; set; }
     public string ReportFontFamily { get; set; } = "B Nazanin";
     public bool BoldFinalGrades { get; set; } = true;
@@ -28,6 +33,13 @@ public sealed class ReportProject
             throw new InvalidDataException("ساختار پرونده یا نسخهٔ آن پشتیبانی نمی‌شود.");
         project.Grades.RemoveAll(row => row.IsConductGrade && row.ConductScore.Length == 0);
         project.FieldOffsets ??= new();
+        if (project.LessonFields is null && project.LegacySubjectFields is { Count: > 0 } previous
+            && project.Grades.All(row => previous.ContainsKey(row.Subject)))
+        {
+            var oldSelection = previous.Values.SelectMany(fields => fields).ToHashSet();
+            project.LessonFields = ReportTables.Metrics.Where(oldSelection.Contains).ToList();
+        }
+        project.LegacySubjectFields = null;
         return project;
     }
 

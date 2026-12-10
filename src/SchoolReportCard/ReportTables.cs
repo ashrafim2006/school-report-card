@@ -14,8 +14,8 @@ internal static class ReportTables
     internal static readonly string[] Metrics = ["مستمر","برگه","نهایی","تراز","رتبه","سطح","ضریب","میانگین مستمر","میانگین برگه","میانگین نهایی"];
     internal static string[] Available(IEnumerable<GradeRow> rows) =>
         Metrics.Concat(rows.SelectMany(r => r.Metrics.Keys)).Distinct().ToArray();
-    internal static string[] Selected(ReportProject p, string subject, IEnumerable<GradeRow> rows) =>
-        p.SubjectFields.TryGetValue(subject, out var fields) ? fields.ToArray() : Available(rows);
+    internal static string[] SelectedLessons(ReportProject project) =>
+        project.LessonFields is { } fields ? Metrics.Where(fields.Contains).ToArray() : Metrics;
     internal static string Value(GradeRow r, string field) => field switch
     {
         "مستمر" => r.Continuous, "برگه" => r.Exam, "نهایی" => r.IsConductGrade ? r.ConductScore : r.Final,
@@ -85,13 +85,11 @@ internal static class ReportTables
             var group=groups[i]; var student=group[0];
             Heading(advisor?"پروندهٔ فردی مشاور":"کارنامهٔ تحصیلی",i>0,true);
             Heading($"{student.Student}   |   {student.ClassName}   |   {student.Sheet}");
-            var metrics=group.SelectMany(r=>advisor?Available([r]):Selected(p,r.Subject,[r])).Distinct();
-            foreach(var band in metrics.Chunk(landscape?7:4))
+            var metricBands = advisor ? Available(group).Chunk(7) : new[] { SelectedLessons(p) };
+            foreach(var band in metricBands)
             {
-                var included=group.Where(r=>advisor || Selected(p,r.Subject,[r]).Intersect(band).Any());
-                Table(["درس",..band],included.Select(r=>new[]{r.Subject}.Concat(band.Select(k=>
-                    advisor || Selected(p,r.Subject,[r]).Contains(k)
-                        ?TemplateReport.FormatDecimal(Value(r,k),p.DecimalDisplay,allowSlash:true):"")).ToArray()),
+                Table(["درس",..band],group.Select(r=>new[]{r.Subject}.Concat(band.Select(k=>
+                    TemplateReport.FormatDecimal(Value(r,k),p.DecimalDisplay,allowSlash:true))).ToArray()),
                     p.BoldFinalGrades?["نهایی"]:null);
             }
             var details=Details(group).Where(pair=>advisor || p.DetailFields==null || p.DetailFields.Contains(pair.Key)).ToArray();
@@ -115,12 +113,12 @@ internal static class ReportTables
 
     private static void AddMasterTable(FlowDocument doc, ReportProject project, GradeRow[][] students)
     {
-        var courses = students.SelectMany(student => student).GroupBy(row => row.Subject)
-            .Select(course => (Name: course.Key, Fields: Selected(project, course.Key, course)))
-            .Where(course => course.Fields.Length > 0).ToArray();
+        var fields = SelectedLessons(project);
+        var courses = fields.Length == 0 ? [] : students.SelectMany(student => student)
+            .Select(row => row.Subject).Distinct().ToArray();
         var details = students.Select(Details).ToArray();
         var detailFields = project.DetailFields?.ToArray() ?? details.SelectMany(item => item.Keys).Distinct().ToArray();
-        string[] headings = ["دانش‌آموز", "کلاس", ..courses.SelectMany(course => course.Fields), ..detailFields];
+        string[] headings = ["دانش‌آموز", "کلاس", ..courses.SelectMany(_ => fields), ..detailFields];
         var table = new Table { CellSpacing = 0 };
         var data = new TableRowGroup();
         table.RowGroups.Add(data);
@@ -144,7 +142,7 @@ internal static class ReportTables
         var sections = new TableRow();
         sections.Cells.Add(MasterCell("مشخصات", Brushes.DarkSlateGray, span: 2));
         foreach (var course in courses)
-            sections.Cells.Add(MasterCell(course.Name, Brushes.DarkSlateGray, span: course.Fields.Length));
+            sections.Cells.Add(MasterCell(course, Brushes.DarkSlateGray, span: fields.Length));
         if (detailFields.Length > 0)
             sections.Cells.Add(MasterCell("اطلاعات فردی", Brushes.DarkSlateGray, span: detailFields.Length));
         data.Rows.Add(sections);
@@ -161,8 +159,8 @@ internal static class ReportTables
             row.Cells.Add(MasterCell(student[0].ClassName));
             foreach (var course in courses)
             {
-                var grade = grades[course.Name].FirstOrDefault();
-                foreach (var field in course.Fields)
+                var grade = grades[course].FirstOrDefault();
+                foreach (var field in fields)
                     row.Cells.Add(MasterCell(grade is null ? "" : TemplateReport.FormatDecimal(Value(grade, field), project.DecimalDisplay, allowSlash: true),
                         bold: field == "نهایی" && project.BoldFinalGrades));
             }

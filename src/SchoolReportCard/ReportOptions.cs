@@ -23,26 +23,21 @@ internal static class ReportOptions
     internal static bool Fields(Window owner,ReportProject project)
     {
         var tabs=new TabControl();
-        var courses=new StackPanel();
+        var courses=new WrapPanel { Margin = new Thickness(12) };
         var extras=new StackPanel();
-        tabs.Items.Add(new TabItem {Header="درس‌ها و ستون‌ها",Content=new ScrollViewer{Content=courses}});
+        tabs.Items.Add(new TabItem {Header="ستون‌های مشترک همهٔ درس‌ها",Content=new ScrollViewer{Content=courses}});
         tabs.Items.Add(new TabItem {Header="اطلاعات فردی",Content=new ScrollViewer{Content=extras}});
         CheckBox Add(Panel panel,string title,bool selected){
             var box=new CheckBox { Content=title, IsChecked=selected, Margin=new Thickness(7) };
             panel.Children.Add(box); return box;
         }
-        var choices=new Dictionary<string,List<CheckBox>>();
-        foreach(var group in project.Grades.GroupBy(r=>r.Subject)){
-            var panel=new WrapPanel();
-            courses.Children.Add(new Expander{Header=group.Key,Content=panel,IsExpanded=choices.Count==0,Margin=new Thickness(6)});
-            var active=ReportTables.Selected(project,group.Key,group);
-            choices[group.Key]=ReportTables.Available(group).Select(k=>Add(panel,k,active.Contains(k))).ToList();
-        }
+        var active=ReportTables.SelectedLessons(project);
+        var choices=ReportTables.Metrics.Select(metric=>Add(courses,metric,active.Contains(metric))).ToArray();
         var detailChoices=project.Grades.GroupBy(r=>(r.Sheet,r.SourceRow)).SelectMany(g=>ReportTables.Details(g).Keys)
             .Distinct().Select(k=>Add(extras,k,project.DetailFields==null || project.DetailFields.Contains(k))).ToArray();
         if(Dialog(owner,"فیلدهای کارنامهٔ پویا و مادر",tabs,640,550).ShowDialog()!=true)return false;
         static List<string> Checked(IEnumerable<CheckBox> boxes)=>boxes.Where(b=>b.IsChecked==true).Select(b=>(string)b.Content).ToList();
-        project.SubjectFields=choices.ToDictionary(x=>x.Key,x=>Checked(x.Value));
+        project.LessonFields=Checked(choices);
         project.DetailFields=Checked(detailChoices);
         return true;
     }
@@ -73,7 +68,7 @@ internal static class ReportOptions
         DockPanel.SetDock(controls,Dock.Top); panel.Children.Add(controls); panel.Children.Add(viewer);
         Refresh();
         if(Dialog(owner,"پیش‌نمایش و تأیید تنظیمات گزارش",panel,950,760).ShowDialog()!=true)return false;
-        project.FontPoints=draft.FontPoints; project.SubjectFields=draft.SubjectFields; project.DetailFields=draft.DetailFields;
+        project.FontPoints=draft.FontPoints; project.LessonFields=draft.LessonFields; project.DetailFields=draft.DetailFields;
         project.DecimalDisplay = draft.DecimalDisplay;
         return true;
     }
