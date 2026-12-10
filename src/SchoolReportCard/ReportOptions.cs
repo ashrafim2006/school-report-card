@@ -5,6 +5,13 @@ namespace SchoolReportCard;
 
 internal static class ReportOptions
 {
+    internal sealed record DecimalChoice(string Label, DecimalDisplay Value);
+    internal static IReadOnlyList<DecimalChoice> DecimalChoices { get; } =
+        [new("نقطه (۱۷.۵)", DecimalDisplay.Point), new("اسلش (۱۷/۵)", DecimalDisplay.Slash)];
+
+    internal static DecimalDisplay DecimalValue(ComboBox picker) =>
+        picker.SelectedValue is DecimalDisplay.Slash ? DecimalDisplay.Slash : DecimalDisplay.Point;
+
     internal static string? Sheet(Window owner,string[] sheets)
     {
         if(sheets.Length==1)return sheets[0];
@@ -50,6 +57,14 @@ internal static class ReportOptions
         var size=new ComboBox {ItemsSource=Enumerable.Range(8,17).ToArray(),SelectedItem=draft.FontPoints,MinWidth=56};
         size.SelectionChanged+=(_,_)=>{ if(size.SelectedItem is int n){draft.FontPoints=n; Refresh();} };
         controls.Children.Add(new Label{Content="اندازهٔ قلم (پوینت)"}); controls.Children.Add(size);
+        var decimalPicker = new ComboBox
+        {
+            ItemsSource = DecimalChoices, DisplayMemberPath = "Label", SelectedValuePath = "Value",
+            SelectedValue = draft.DecimalDisplay, MinWidth = 115
+        };
+        decimalPicker.SelectionChanged += (_, _) => { draft.DecimalDisplay = DecimalValue(decimalPicker); Refresh(); };
+        controls.Children.Add(new Label { Content = "نمایش ممیز" });
+        controls.Children.Add(decimalPicker);
         if(draft.TemplateId!="advisor"){
             var edit=new Button{Content="انتخاب فیلدها",Padding=new Thickness(10,4,10,4)};
             edit.Click+=(_,_)=>{if(Fields(Window.GetWindow(panel),draft))Refresh();};
@@ -59,6 +74,7 @@ internal static class ReportOptions
         Refresh();
         if(Dialog(owner,"پیش‌نمایش و تأیید تنظیمات گزارش",panel,950,760).ShowDialog()!=true)return false;
         project.FontPoints=draft.FontPoints; project.SubjectFields=draft.SubjectFields; project.DetailFields=draft.DetailFields;
+        project.DecimalDisplay = draft.DecimalDisplay;
         return true;
     }
 

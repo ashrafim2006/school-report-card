@@ -58,6 +58,19 @@ internal static class TemplateReport
             .Replace("ۀ", "ه\u200cی", StringComparison.Ordinal)
             .Replace('\u066b', '.');
 
+    private static readonly System.Text.RegularExpressions.Regex DecimalNumber =
+        new(@"^\s*[+\-\u2212]?\p{Nd}+(?:[.\u066b/]\p{Nd}+|[,\u060c]\p{Nd}{1,2})\s*$");
+
+    internal static string FormatDecimal(string value, DecimalDisplay display, bool allowSlash = false)
+    {
+        var separator = display == DecimalDisplay.Slash ? '/' : '.';
+        if ((!allowSlash && value.Contains('/')) || !DecimalNumber.IsMatch(value))
+            return value.Replace('\u066b', separator);
+
+        return value.Replace('\u066b', separator).Replace('.', separator).Replace(',', separator)
+            .Replace('\u060c', separator).Replace('/', separator);
+    }
+
     public static Stream OpenAsset(string name) => typeof(TemplateReport).Assembly
         .GetManifestResourceStream($"SchoolReportCard.{name}") ?? throw new InvalidDataException(name);
 
@@ -110,7 +123,8 @@ internal static class TemplateReport
             {
                 var field = FieldMap[id];
                 var offset = project.FieldOffsets.GetValueOrDefault(id);
-                WriteText(context, heavy ? bold : normal, value, field.X + (offset?.X ?? 0),
+                var text = id is "student" or "subject" ? value : FormatDecimal(value, project.DecimalDisplay, allowSlash: true);
+                WriteText(context, heavy ? bold : normal, text, field.X + (offset?.X ?? 0),
                     field.Y + vertical + (offset?.Y ?? 0), field.Width, field.Size * Math.Clamp(project.FontPoints,8,24)/12.0);
             }
 

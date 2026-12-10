@@ -18,6 +18,7 @@ public partial class ReportPreview : Window
         {
             TemplateId = project.TemplateId,
             FontPoints = project.FontPoints,
+            DecimalDisplay = project.DecimalDisplay,
             ReportFontFamily = project.ReportFontFamily,
             BoldFinalGrades = project.BoldFinalGrades,
             BoldStudentResults = project.BoldStudentResults,
@@ -37,6 +38,8 @@ public partial class ReportPreview : Window
         FontPicker.SelectedIndex = 0;
         SizePicker.ItemsSource=Enumerable.Range(8,17).ToArray();
         SizePicker.SelectedItem=Math.Clamp(Draft.FontPoints,8,24);
+        DecimalPicker.ItemsSource = ReportOptions.DecimalChoices;
+        DecimalPicker.SelectedValue = Draft.DecimalDisplay;
         BoldGrades.IsChecked = Draft.BoldFinalGrades;
         BoldResults.IsChecked = Draft.BoldStudentResults;
         initializing = false;
@@ -49,6 +52,7 @@ public partial class ReportPreview : Window
         if (initializing || FontPicker.SelectedItem is not string font) return;
         Draft.ReportFontFamily = font;
         Draft.FontPoints=SizePicker.SelectedItem is int size?size:12;
+        Draft.DecimalDisplay = ReportOptions.DecimalValue(DecimalPicker);
         Draft.BoldFinalGrades = BoldGrades.IsChecked == true;
         Draft.BoldStudentResults = BoldResults.IsChecked == true;
         var resolved = TemplateReport.ResolveFont(font);

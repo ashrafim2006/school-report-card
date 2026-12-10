@@ -9,6 +9,7 @@ public sealed class ReportProject
     public string WorkbookName { get; set; } = "";
     public string TemplateId { get; set; } = "template-1";
     public int FontPoints { get; set; } = 12;
+    public DecimalDisplay DecimalDisplay { get; set; } = DecimalDisplay.Point;
     internal ReportProject CopySettings() => (ReportProject)MemberwiseClone();
     public Dictionary<string, List<string>> SubjectFields { get; set; } = new();
     public List<string>? DetailFields { get; set; }
@@ -45,6 +46,8 @@ public sealed class ReportProject
         }
     }
 }
+
+public enum DecimalDisplay { Point, Slash }
 
 public sealed record FieldOffset(double X, double Y);
 

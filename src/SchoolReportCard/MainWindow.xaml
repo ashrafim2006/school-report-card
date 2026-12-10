@@ -26,6 +26,9 @@
                         <Label Content="اندازه (پوینت)" Target="{Binding ElementName=SizePicker}" />
                         <ComboBox x:Name="SizePicker" MinWidth="52" SelectionChanged="ReportAppearanceChanged" />
                         <ComboBox x:Name="FontPicker" MinWidth="160" MaxHeight="30" SelectionChanged="ReportAppearanceChanged" />
+                        <Label Content="نمایش ممیز" Target="{Binding ElementName=DecimalPicker}" />
+                        <ComboBox x:Name="DecimalPicker" MinWidth="115" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectionChanged="ReportAppearanceChanged" />
                         <CheckBox x:Name="BoldGrades" Content="نمرهٔ کلی پررنگ" Margin="12,0" VerticalAlignment="Center"
                                   IsChecked="True" Checked="ReportAppearanceChanged" Unchecked="ReportAppearanceChanged" />
                         <CheckBox x:Name="BoldResults" Content="معدل و سطح دانش‌آموز پررنگ" VerticalAlignment="Center"

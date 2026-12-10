@@ -34,6 +34,10 @@ internal static class ReportTables
         return values;
     }
 
+    private static string DetailValue(string field, string value, DecimalDisplay display) =>
+        TemplateReport.FormatDecimal(value, display,
+            allowSlash: field.StartsWith("معدل", StringComparison.Ordinal) || field.StartsWith("میانگین", StringComparison.Ordinal));
+
     internal static FlowDocument Document(ReportProject p, IReadOnlyList<GradeRow> rows)
     {
         var master = p.TemplateId == "master";
@@ -85,14 +89,15 @@ internal static class ReportTables
             {
                 var included=group.Where(r=>advisor || Selected(p,r.Subject,[r]).Intersect(band).Any());
                 Table(["درس",..band],included.Select(r=>new[]{r.Subject}.Concat(band.Select(k=>
-                    advisor || Selected(p,r.Subject,[r]).Contains(k)?Value(r,k):"")).ToArray()),
+                    advisor || Selected(p,r.Subject,[r]).Contains(k)
+                        ?TemplateReport.FormatDecimal(Value(r,k),p.DecimalDisplay,allowSlash:true):"")).ToArray()),
                     p.BoldFinalGrades?["نهایی"]:null);
             }
             var details=Details(group).Where(pair=>advisor || p.DetailFields==null || p.DetailFields.Contains(pair.Key)).ToArray();
             if(details.Length>0)
             {
                 Heading(advisor?"اطلاعات تکمیلی و شاخص‌های فردی":"خلاصهٔ فردی");
-                Table(["شاخص","مقدار"],details.Select(d=>new[]{d.Key,d.Value}),p.BoldStudentResults?["مقدار"]:null);
+                Table(["شاخص","مقدار"],details.Select(d=>new[]{d.Key,DetailValue(d.Key,d.Value,p.DecimalDisplay)}),p.BoldStudentResults?["مقدار"]:null);
             }
         }
         return doc;
@@ -157,11 +162,11 @@ internal static class ReportTables
             {
                 var grade = grades[course.Name].FirstOrDefault();
                 foreach (var field in course.Fields)
-                    row.Cells.Add(MasterCell(grade is null ? "" : Value(grade, field),
+                    row.Cells.Add(MasterCell(grade is null ? "" : TemplateReport.FormatDecimal(Value(grade, field), project.DecimalDisplay, allowSlash: true),
                         bold: field == "نهایی" && project.BoldFinalGrades));
             }
             foreach (var field in detailFields)
-                row.Cells.Add(MasterCell(details[index].GetValueOrDefault(field, "")));
+                row.Cells.Add(MasterCell(DetailValue(field, details[index].GetValueOrDefault(field, ""), project.DecimalDisplay)));
             data.Rows.Add(row);
         }
         doc.Blocks.Add(table);

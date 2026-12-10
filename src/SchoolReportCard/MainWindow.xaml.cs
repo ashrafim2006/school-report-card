@@ -19,6 +19,7 @@ public partial class MainWindow : Window
         TemplatePicker.ItemsSource = TemplateReport.Templates;
         TemplatePicker.SelectedIndex = 0;
         SizePicker.ItemsSource=Enumerable.Range(8,17).ToArray();
+        DecimalPicker.ItemsSource = ReportOptions.DecimalChoices;
         ShowAppearance(new ReportProject());
     }
 
@@ -124,6 +125,7 @@ public partial class MainWindow : Window
             project.BoldFinalGrades = preview.Draft.BoldFinalGrades;
             project.BoldStudentResults = preview.Draft.BoldStudentResults;
             project.FontPoints = preview.Draft.FontPoints;
+            project.DecimalDisplay = preview.Draft.DecimalDisplay;
             ShowAppearance(project);
             UpdateStatus("تنظیمات برای همهٔ کارنامه‌های این پروژه اعمال شد.");
         });
@@ -190,6 +192,7 @@ public partial class MainWindow : Window
     {
         loadingAppearance = true;
         SizePicker.SelectedItem=Math.Clamp(value.FontPoints,8,24);
+        DecimalPicker.SelectedValue = value.DecimalDisplay;
         var savedFont = string.IsNullOrWhiteSpace(value.ReportFontFamily) ? "B Nazanin" : value.ReportFontFamily;
         FontPicker.ItemsSource = new[] { "B Nazanin", savedFont }.Concat(TemplateReport.FontFamilies)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -210,6 +213,7 @@ public partial class MainWindow : Window
         if (project is null) return;
         project.ReportFontFamily = requested;
         project.FontPoints=SizePicker.SelectedItem is int size?size:12;
+        project.DecimalDisplay = ReportOptions.DecimalValue(DecimalPicker);
         project.BoldFinalGrades = BoldGrades.IsChecked == true;
         project.BoldStudentResults = BoldResults.IsChecked == true;
     }
